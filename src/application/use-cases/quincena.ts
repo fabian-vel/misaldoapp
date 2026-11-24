@@ -42,8 +42,19 @@ export type EntradaConfirmacion = {
   readonly novedades?: readonly Novedad[];
 };
 
+export type ConfiguracionSueldo = {
+  readonly montoQuincena: Dinero | null;
+  readonly montoFinDeMes: Dinero | null;
+  readonly proximos: readonly { id: string; fecha: Fecha; monto: Dinero }[];
+};
+
 const reglasSueldo = (r: Repositorios): ReglaRecurrencia[] =>
   r.reglas.listarActivas().filter((regla) => regla.esSueldo);
+
+const reglaSueldoDelDia = (r: Repositorios, dia: DiaMes): ReglaRecurrencia | undefined =>
+  reglasSueldo(r).find(
+    (regla) => regla.fechas.frecuencia === 'MENSUAL' && regla.fechas.dia === dia,
+  );
 
 function ultimaConfirmada(r: Repositorios): { ocurrencia: Ocurrencia; fechaReal: Fecha } | null {
   const ocurrencia = r.ocurrencias.ultimaPagadaDeReglas(reglasSueldo(r).map((regla) => regla.id));
@@ -95,9 +106,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
   const guardarReglaSueldo = (r: Repositorios, dia: DiaMes, monto: Dinero): void => {
     const hoy = reloj.hoy();
     const ahora = reloj.ahora();
-    const existente = reglasSueldo(r).find(
-      (regla) => regla.fechas.frecuencia === 'MENSUAL' && regla.fechas.dia === dia,
-    );
+    const existente = reglaSueldoDelDia(r, dia);
     if (existente) {
       r.reglas.guardar({ ...existente, monto, actualizadoEn: ahora });
       r.ocurrencias
@@ -133,6 +142,20 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         guardarReglaSueldo(r, 15, crearMonto(entrada.montoQuincena));
         guardarReglaSueldo(r, 'ULTIMO', crearMonto(entrada.montoFinDeMes));
         generar(r);
+      }),
+
+    obtenerConfiguracionSueldo: (): ConfiguracionSueldo =>
+      unidad.ejecutar((r) => {
+        const ids = reglasSueldo(r).map((regla) => regla.id);
+        return {
+          montoQuincena: reglaSueldoDelDia(r, 15)?.monto ?? null,
+          montoFinDeMes: reglaSueldoDelDia(r, 'ULTIMO')?.monto ?? null,
+          proximos: r.ocurrencias
+            .listarPendientes()
+            .filter((o) => ids.includes(o.reglaId))
+            .slice(0, 4)
+            .map(({ id, fecha, monto }) => ({ id, fecha, monto })),
+        };
       }),
 
     confirmarSueldo: (

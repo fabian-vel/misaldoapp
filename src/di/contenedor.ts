@@ -8,6 +8,13 @@ import { generarUuid } from '@/infrastructure/id/generador-uuid';
 export type Contenedor = { readonly casos: CasosDeUso };
 
 let inicio: Promise<Contenedor> | null = null;
+let listo: Contenedor | null = null;
+
+/** Casos de uso para las pantallas; el layout raíz solo las muestra cuando la app ya inició. */
+export function casos(): CasosDeUso {
+  if (!listo) throw new Error('La app aún no termina de iniciar');
+  return listo.casos;
+}
 
 async function construir(): Promise<Contenedor> {
   const reloj = crearSystemClock();
@@ -19,7 +26,8 @@ async function construir(): Promise<Contenedor> {
     generarId: generarUuid,
   });
   casos.quincena.generarOcurrencias();
-  return { casos };
+  listo = { casos };
+  return listo;
 }
 
 /** Abre la base una sola vez; si falla, el siguiente intento vuelve a probar. */

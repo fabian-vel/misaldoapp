@@ -1,0 +1,24 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+
+import type { EntradaSueldo } from '@/application/use-cases/quincena';
+import { casos } from '@/di/contenedor';
+import { Screen } from '@/ui/components/Screen';
+import { FormularioSueldo } from '@/ui/features/ajustes/FormularioSueldo';
+
+export default function SueldoScreen() {
+  const [configuracion, setConfiguracion] = useState(() =>
+    casos().quincena.obtenerConfiguracionSueldo(),
+  );
+
+  const guardar = (entrada: EntradaSueldo) => {
+    casos().quincena.configurarSueldo(entrada);
+    setConfiguracion(casos().quincena.obtenerConfiguracionSueldo());
+  };
+
+  return (
+    <Screen titulo="Sueldo" alVolver={() => router.back()}>
+      <FormularioSueldo configuracion={configuracion} onGuardar={guardar} />
+    </Screen>
+  );
+}

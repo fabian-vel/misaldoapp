@@ -7,4 +7,5 @@ module.exports = {
       '<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js',
   },
   testPathIgnorePatterns: ['/node_modules/', '/prototipos/', '/dist/'],
+  testTimeout: 15000, // la primera prueba de pantalla compila con la caché fría
 };

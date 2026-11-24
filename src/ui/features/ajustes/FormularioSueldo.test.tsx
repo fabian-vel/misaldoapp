@@ -1,0 +1,59 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import { ErrorDominio } from '@/domain/errors/error-dominio';
+import { crearMonto } from '@/domain/value-objects/dinero';
+import { crearFecha } from '@/domain/value-objects/fecha';
+
+import { FormularioSueldo } from './FormularioSueldo';
+
+const vacia = { montoQuincena: null, montoFinDeMes: null, proximos: [] };
+
+test('solo guarda cuando ambos montos están escritos', async () => {
+  const onGuardar = jest.fn();
+  await render(<FormularioSueldo configuracion={vacia} onGuardar={onGuardar} />);
+
+  const guardar = screen.getByRole('button', { name: 'Guardar' });
+  expect(guardar).toBeDisabled();
+
+  await fireEvent.changeText(screen.getByLabelText('Quincena del 15'), '$ 3.000.000');
+  await fireEvent.changeText(screen.getByLabelText('Quincena de fin de mes'), '3200000');
+  expect(screen.getByDisplayValue('$ 3.000.000')).toBeTruthy();
+
+  await fireEvent.press(guardar);
+  expect(onGuardar).toHaveBeenCalledWith({ montoQuincena: 3000000, montoFinDeMes: 3200000 });
+  expect(screen.getByText('Listo. Tus próximas quincenas quedaron programadas.')).toBeTruthy();
+});
+
+test('ignora letras y ceros iniciales', async () => {
+  await render(<FormularioSueldo configuracion={vacia} onGuardar={jest.fn()} />);
+  await fireEvent.changeText(screen.getByLabelText('Quincena del 15'), '00abc12');
+  expect(screen.getByDisplayValue('$ 12')).toBeTruthy();
+});
+
+test('muestra el error del dominio sin perder lo escrito', async () => {
+  const onGuardar = jest.fn(() => {
+    throw new ErrorDominio('MONTO_INVALIDO', 'El monto debe ser mayor que cero');
+  });
+  await render(<FormularioSueldo configuracion={vacia} onGuardar={onGuardar} />);
+  await fireEvent.changeText(screen.getByLabelText('Quincena del 15'), '5');
+  await fireEvent.changeText(screen.getByLabelText('Quincena de fin de mes'), '7');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+  expect(screen.getByText('El monto debe ser mayor que cero')).toBeTruthy();
+  expect(screen.getByDisplayValue('$ 5')).toBeTruthy();
+});
+
+test('carga los montos guardados y lista las próximas quincenas', async () => {
+  await render(
+    <FormularioSueldo
+      configuracion={{
+        montoQuincena: crearMonto(3000000),
+        montoFinDeMes: crearMonto(3200000),
+        proximos: [{ id: 'o1', fecha: crearFecha('2026-11-30'), monto: crearMonto(3200000) }],
+      }}
+      onGuardar={jest.fn()}
+    />,
+  );
+  expect(screen.getByDisplayValue('$ 3.000.000')).toBeTruthy();
+  expect(screen.getByText('30 nov')).toBeTruthy();
+  expect(screen.getByText('+ $ 3.200.000')).toBeTruthy();
+});
