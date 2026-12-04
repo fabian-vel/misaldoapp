@@ -1,10 +1,19 @@
-import { EmptyState } from '@/ui/components/EmptyState';
-import { Screen } from '@/ui/components/Screen';
+import { router } from 'expo-router';
+import { useState } from 'react';
+
+import type { EntradaMovimiento } from '@/application/use-cases/movimientos';
+import { casos } from '@/di/contenedor';
+import { FormularioRegistro } from '@/ui/features/registro/FormularioRegistro';
 
 export default function RegistroScreen() {
+  const [opciones] = useState(() => casos().consultas.obtenerOpcionesRegistro());
+
+  const guardar = (entrada: EntradaMovimiento) => {
+    casos().movimientos.registrarMovimiento(entrada);
+    router.back();
+  };
+
   return (
-    <Screen titulo="Registro rápido">
-      <EmptyState titulo="Próximamente" descripcion="Se implementa en la Fase 1." />
-    </Screen>
+    <FormularioRegistro opciones={opciones} onGuardar={guardar} onCerrar={() => router.back()} />
   );
 }

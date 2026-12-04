@@ -1,21 +1,18 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { Banknote, ChevronRight } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
 
 import { casos } from '@/di/contenedor';
 import { formatearDinero } from '@/domain/value-objects/dinero';
 import { Card } from '@/ui/components/Card';
 import { ListRow } from '@/ui/components/ListRow';
 import { Screen } from '@/ui/components/Screen';
+import { useConsulta } from '@/ui/hooks/use-consulta';
 import { colores } from '@/ui/theme/tokens';
 
+const leerSueldo = () => casos().quincena.obtenerConfiguracionSueldo();
+
 export default function AjustesScreen() {
-  const [configuracion, setConfiguracion] = useState(() =>
-    casos().quincena.obtenerConfiguracionSueldo(),
-  );
-  useFocusEffect(
-    useCallback(() => setConfiguracion(casos().quincena.obtenerConfiguracionSueldo()), []),
-  );
+  const configuracion = useConsulta(leerSueldo);
 
   const { montoQuincena, montoFinDeMes } = configuracion;
   const resumen =

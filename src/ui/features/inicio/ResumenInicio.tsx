@@ -1,0 +1,144 @@
+import { ScrollView, Text, View } from 'react-native';
+
+import type { DatosInicio } from '@/application/use-cases/consultas';
+import type { ResumenQuincena } from '@/domain/services/resumen-quincena';
+import { crearDinero, formatearDinero } from '@/domain/value-objects/dinero';
+import { Amount } from '@/ui/components/Amount';
+import { Card } from '@/ui/components/Card';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { ListRow } from '@/ui/components/ListRow';
+import { ProgressBar } from '@/ui/components/ProgressBar';
+import { formatearFechaCorta, formatearFechaRelativa } from '@/ui/formato';
+import { iconoPorNombre } from '@/ui/iconos';
+
+/** Entró, salió y qué parte de lo disponible ya se usó. */
+export function totalesQuincena(r: ResumenQuincena) {
+  const entro = r.ingresos + r.transferidoEntrada;
+  const salio = r.descuentos + r.gastos + r.pagosDeuda + r.transferidoSalida;
+  const base = entro + Math.max(r.saldoAnterior, 0);
+  const usado = salio + Math.max(-r.saldoAnterior, 0);
+  return {
+    entro: crearDinero(entro),
+    salio: crearDinero(salio),
+    progreso: base > 0 ? usado / base : usado > 0 ? 1 : 0,
+  };
+}
+
+function lineaSueldo(datos: DatosInicio): string {
+  if (!datos.sueldoConfigurado) return 'Configura tu sueldo en Ajustes';
+  const fecha = formatearFechaCorta(datos.periodo.proximoPago);
+  if (datos.diasParaSueldo < 0) return `Sueldo pendiente desde el ${fecha}`;
+  if (datos.diasParaSueldo === 0) return `Hoy te pagan · ${fecha}`;
+  const dias = datos.diasParaSueldo === 1 ? '1 día' : `${datos.diasParaSueldo} días`;
+  return `Quedan ${dias} · próximo sueldo ${fecha}`;
+}
+
+const Titulo = ({ children }: { children: string }) => (
+  <Text className="font-body-semibold text-[16px] text-text">{children}</Text>
+);
+
+export function ResumenInicio({ datos }: { datos: DatosInicio }) {
+  const { resumen, hoy } = datos;
+  const { entro, salio, progreso } = totalesQuincena(resumen);
+
+  return (
+    <ScrollView
+      contentContainerClassName="gap-[22px] pb-8 pt-5"
+      showsVerticalScrollIndicator={false}
+    >
+      <Card grande className="gap-4">
+        <View className="gap-1.5">
+          <Text className="font-body text-[13px] text-text-muted">Disponible esta quincena</Text>
+          <Amount valor={resumen.disponible} tamano="hero" />
+          <Text className="font-body text-[13px] text-text-muted">{lineaSueldo(datos)}</Text>
+          {resumen.saldoAnterior !== 0 ? (
+            <Text className="font-body text-[13px] text-text-muted">
+              Incluye {formatearDinero(resumen.saldoAnterior)} de la quincena anterior
+            </Text>
+          ) : null}
+        </View>
+        <ProgressBar valor={progreso} />
+        <View className="flex-row gap-2.5">
+          <View className="flex-1 gap-1 rounded-tile bg-surface-2 px-3.5 py-3">
+            <Text className="font-body text-[12px] text-text-muted">Entró</Text>
+            <Amount valor={entro} signo="ingreso" />
+          </View>
+          <View className="flex-1 gap-1 rounded-tile bg-surface-2 px-3.5 py-3">
+            <Text className="font-body text-[12px] text-text-muted">Salió</Text>
+            <Amount valor={salio} signo="gasto" />
+          </View>
+        </View>
+      </Card>
+
+      {datos.cuentas.length > 0 ? (
+        <View className="gap-3">
+          <Titulo>Mis cuentas</Titulo>
+          <View className="flex-row flex-wrap gap-2">
+            {datos.cuentas.map((cuenta) => (
+              <View key={cuenta.id} className="min-w-[30%] grow gap-1 rounded-tile bg-surface p-3">
+                <Text numberOfLines={1} className="font-body text-[11px] text-text-muted">
+                  {cuenta.nombre}
+                </Text>
+                <Amount valor={cuenta.saldo} />
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {datos.proximosPagos.length > 0 ? (
+        <View className="gap-3">
+          <Titulo>Próximos pagos</Titulo>
+          <View className="flex-row gap-2.5">
+            {datos.proximosPagos.map((pago, i) => (
+              <Card key={pago.id} className={`flex-1 gap-2.5 ${i === 0 ? 'border-accent' : ''}`}>
+                <Text
+                  className={`self-start rounded-full px-2 py-1 font-body-semibold text-[11px] ${
+                    i === 0 ? 'bg-accent text-on-accent' : 'bg-border text-text'
+                  }`}
+                >
+                  {formatearFechaRelativa(pago.fecha, hoy)}
+                </Text>
+                <Text numberOfLines={1} className="font-body-semibold text-[14px] text-text">
+                  {pago.nombre}
+                </Text>
+                <Amount valor={pago.monto} tamano="destacado" />
+              </Card>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      <View className="gap-1.5">
+        <Titulo>Movimientos recientes</Titulo>
+        {datos.recientes.length === 0 ? (
+          <EmptyState
+            titulo="Aún no hay movimientos"
+            descripcion="Toca + para registrar tu primer gasto."
+          />
+        ) : (
+          datos.recientes.map((m) => (
+            <ListRow
+              key={m.id}
+              titulo={m.titulo}
+              subtitulo={`${m.cuenta} · ${formatearFechaRelativa(m.fecha, hoy)}`}
+              Icono={iconoPorNombre(m.icono)}
+              derecha={
+                <Amount
+                  valor={m.monto}
+                  signo={
+                    m.tipo === 'INGRESO'
+                      ? 'ingreso'
+                      : m.tipo === 'TRANSFERENCIA'
+                        ? undefined
+                        : 'gasto'
+                  }
+                />
+              }
+            />
+          ))
+        )}
+      </View>
+    </ScrollView>
+  );
+}

@@ -1,0 +1,130 @@
+/** @jest-environment node */
+import { crearMonto } from '../../domain/value-objects/dinero';
+import { crearFecha } from '../../domain/value-objects/fecha';
+import { crearConsultas } from './consultas';
+import { crearCasosCuentas } from './cuentas';
+import { crearEntorno } from './entorno-prueba';
+import { crearCasosMovimientos } from './movimientos';
+import { crearCasosQuincena } from './quincena';
+
+let entorno: ReturnType<typeof crearEntorno>;
+let consultas: ReturnType<typeof crearConsultas>;
+let movimientos: ReturnType<typeof crearCasosMovimientos>;
+
+beforeEach(() => {
+  entorno = crearEntorno('2026-11-22');
+  consultas = crearConsultas(entorno.dependencias);
+  movimientos = crearCasosMovimientos(entorno.dependencias);
+});
+afterEach(() => entorno.cerrar());
+
+describe('obtenerOpcionesRegistro', () => {
+  test('pone la bolsa primero y lista las categorías por tipo', () => {
+    const opciones = consultas.obtenerOpcionesRegistro();
+    expect(opciones.hoy).toBe('2026-11-22');
+    expect(opciones.cuentas.map((c) => c.nombre)).toEqual(['Quincena', 'Efectivo']);
+    expect(opciones.categorias.GASTO).toHaveLength(8);
+    expect(opciones.masUsada.GASTO).toBe('cat-gasto-mercado');
+    expect(opciones.categorias.INGRESO.map((c) => c.nombre)).not.toContain('Sueldo');
+  });
+
+  test('elige la categoría más usada e ignora el sueldo confirmado', () => {
+    const gastar = (categoriaId: string) =>
+      movimientos.registrarMovimiento({ tipo: 'GASTO', monto: 1000, categoriaId });
+    gastar('cat-gasto-comida');
+    gastar('cat-gasto-comida');
+    gastar('cat-gasto-transporte');
+    const quincena = crearCasosQuincena(entorno.dependencias);
+    entorno.irA('2026-11-14');
+    quincena.configurarSueldo({ montoQuincena: 1000, montoFinDeMes: 1000 });
+    entorno.irA('2026-11-15');
+    const pendiente = entorno.repos.ocurrencias.listarPendientes()[0];
+    quincena.confirmarSueldo({ ocurrenciaId: pendiente.id, monto: 1000, fechaReal: '2026-11-15' });
+    movimientos.registrarMovimiento({
+      tipo: 'INGRESO',
+      monto: 500,
+      categoriaId: 'cat-ingreso-bono',
+    });
+
+    const { masUsada } = consultas.obtenerOpcionesRegistro();
+    expect(masUsada.GASTO).toBe('cat-gasto-comida');
+    expect(masUsada.INGRESO).toBe('cat-ingreso-bono');
+  });
+});
+
+describe('obtenerInicio', () => {
+  test('sin datos muestra la quincena programada y nada pendiente', () => {
+    const inicio = consultas.obtenerInicio();
+    expect(inicio).toMatchObject({
+      hoy: '2026-11-22',
+      diasParaSueldo: 8,
+      sueldoConfigurado: false,
+      cuentas: [{ nombre: 'Efectivo', saldo: 0 }],
+      proximosPagos: [],
+      recientes: [],
+    });
+    expect(inicio.resumen.disponible).toBe(0);
+  });
+
+  test('refleja movimientos, cuentas y transferencias', () => {
+    const cuentas = crearCasosCuentas(entorno.dependencias);
+    const nequi = cuentas.crearCuenta({ nombre: 'Nequi', tipo: 'BILLETERA', saldoInicial: 20000 });
+    movimientos.registrarMovimiento({
+      tipo: 'INGRESO',
+      monto: 500000,
+      categoriaId: 'cat-ingreso-bono',
+      fecha: '2026-11-20',
+    });
+    movimientos.registrarMovimiento({
+      tipo: 'GASTO',
+      monto: 86400,
+      categoriaId: 'cat-gasto-mercado',
+    });
+    movimientos.transferirEntreCuentas({
+      monto: 100000,
+      cuentaOrigenId: 'cuenta-quincena',
+      cuentaDestinoId: nequi.id,
+    });
+
+    const inicio = consultas.obtenerInicio();
+    expect(inicio.resumen.disponible).toBe(313600);
+    expect(inicio.cuentas.find((c) => c.id === nequi.id)?.saldo).toBe(120000);
+    expect(inicio.recientes.map((m) => [m.titulo, m.cuenta, m.icono])).toEqual([
+      ['A Nequi', 'Quincena', 'arrow-left-right'],
+      ['Mercado', 'Quincena', 'shopping-cart'],
+      ['Bono', 'Quincena', 'gift'],
+    ]);
+  });
+
+  test('muestra próximos pagos sin incluir el sueldo', () => {
+    crearCasosQuincena(entorno.dependencias).configurarSueldo({
+      montoQuincena: 1000,
+      montoFinDeMes: 1000,
+    });
+    entorno.repos.reglas.guardar({
+      id: 'netflix',
+      nombre: 'Netflix',
+      tipoMovimiento: 'GASTO',
+      monto: crearMonto(38900),
+      cuentaId: 'cuenta-quincena',
+      categoriaId: 'cat-gasto-servicios',
+      deudaId: null,
+      fechas: { frecuencia: 'MENSUAL', dia: 25, fechaInicio: crearFecha('2026-11-01') },
+      esSueldo: false,
+      recordatorioActivo: true,
+      recordatorioDiasAntes: 1,
+      recordatorioHora: '08:00',
+      activa: true,
+      creadoEn: 'x',
+      actualizadoEn: 'x',
+    });
+    crearCasosQuincena(entorno.dependencias).generarOcurrencias();
+
+    const inicio = consultas.obtenerInicio();
+    expect(inicio.sueldoConfigurado).toBe(true);
+    expect(inicio.proximosPagos.map((p) => [p.nombre, p.fecha])).toEqual([
+      ['Netflix', '2026-11-25'],
+      ['Netflix', '2026-12-25'],
+    ]);
+  });
+});

@@ -1,9 +1,25 @@
-import { descomponerFecha, type Fecha } from '@/domain/value-objects/fecha';
+import { descomponerFecha, diferenciaDias, type Fecha } from '@/domain/value-objects/fecha';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
 /** `2026-11-15` → `15 nov`. */
 export function formatearFechaCorta(fecha: Fecha): string {
   const { mes, dia } = descomponerFecha(fecha);
   return `${dia} ${MESES[mes - 1]}`;
+}
+
+/** `2026-11-22` → `Domingo, 22 nov`. */
+export function formatearFechaLarga(fecha: Fecha): string {
+  const { anio, mes, dia } = descomponerFecha(fecha);
+  return `${DIAS[new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()]}, ${formatearFechaCorta(fecha)}`;
+}
+
+/** Hoy, Ayer, Mañana o la fecha corta. */
+export function formatearFechaRelativa(fecha: Fecha, hoy: Fecha): string {
+  const dias = diferenciaDias(hoy, fecha);
+  if (dias === 0) return 'Hoy';
+  if (dias === -1) return 'Ayer';
+  if (dias === 1) return 'Mañana';
+  return formatearFechaCorta(fecha);
 }
