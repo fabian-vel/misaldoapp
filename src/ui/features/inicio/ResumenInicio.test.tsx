@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { DatosInicio } from '@/application/use-cases/consultas';
 import type { ResumenQuincena } from '@/domain/services/resumen-quincena';
@@ -58,6 +58,7 @@ const datos = (cambios: Partial<DatosInicio> = {}): DatosInicio => ({
   resumen: resumen({ disponible: 1840500, ingresos: 3200000, gastos: 1359500 }),
   diasParaSueldo: 8,
   sueldoConfigurado: true,
+  sueldoPorConfirmar: null,
   cuentas: [],
   proximosPagos: [],
   recientes: [],
@@ -65,7 +66,7 @@ const datos = (cambios: Partial<DatosInicio> = {}): DatosInicio => ({
 });
 
 test('muestra disponible, días para el sueldo y estado vacío', async () => {
-  await render(<ResumenInicio datos={datos()} />);
+  await render(<ResumenInicio onConfirmar={jest.fn()} onVerCuentas={jest.fn()} datos={datos()} />);
   expect(screen.getByText('$ 1.840.500')).toBeTruthy();
   expect(screen.getByText('Quedan 8 días · próximo sueldo 30 nov')).toBeTruthy();
   expect(screen.getByText('+ $ 3.200.000')).toBeTruthy();
@@ -76,18 +77,32 @@ test('muestra disponible, días para el sueldo y estado vacío', async () => {
 });
 
 test('pide configurar el sueldo si no existe', async () => {
-  await render(<ResumenInicio datos={datos({ sueldoConfigurado: false })} />);
+  await render(
+    <ResumenInicio
+      onConfirmar={jest.fn()}
+      onVerCuentas={jest.fn()}
+      datos={datos({ sueldoConfigurado: false })}
+    />,
+  );
   expect(screen.getByText('Configura tu sueldo en Ajustes')).toBeTruthy();
 });
 
 test('avisa si el sueldo está atrasado', async () => {
-  await render(<ResumenInicio datos={datos({ diasParaSueldo: -2 })} />);
+  await render(
+    <ResumenInicio
+      onConfirmar={jest.fn()}
+      onVerCuentas={jest.fn()}
+      datos={datos({ diasParaSueldo: -2 })}
+    />,
+  );
   expect(screen.getByText('Sueldo pendiente desde el 30 nov')).toBeTruthy();
 });
 
 test('lista cuentas, próximos pagos y movimientos', async () => {
   await render(
     <ResumenInicio
+      onConfirmar={jest.fn()}
+      onVerCuentas={jest.fn()}
       datos={datos({
         cuentas: [{ id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', saldo: d(320000) }],
         proximosPagos: [
@@ -113,4 +128,20 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
   expect(screen.getByText('Netflix')).toBeTruthy();
   expect(screen.getByText('Quincena · Hoy')).toBeTruthy();
   expect(screen.getByText('− $ 86.400')).toBeTruthy();
+});
+
+test('ofrece confirmar la quincena cuando ya llegó', async () => {
+  const onConfirmar = jest.fn();
+  await render(
+    <ResumenInicio
+      onConfirmar={onConfirmar}
+      onVerCuentas={jest.fn()}
+      datos={datos({
+        sueldoPorConfirmar: { fecha: crearFecha('2026-11-30'), monto: crearMonto(3200000) },
+      })}
+    />,
+  );
+  expect(screen.getByText('¿Ya te llegó la quincena del 30 nov?')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Confirmar quincena · $ 3.200.000' }));
+  expect(onConfirmar).toHaveBeenCalled();
 });

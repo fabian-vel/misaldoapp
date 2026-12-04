@@ -48,6 +48,12 @@ export type ConfiguracionSueldo = {
   readonly proximos: readonly { id: string; fecha: Fecha; monto: Dinero }[];
 };
 
+export type PreparacionConfirmacion = {
+  readonly ocurrencia: { id: string; fecha: Fecha; monto: Dinero };
+  /** Vacía si todavía no se puede confirmar (faltan más de un día). */
+  readonly fechasPosibles: readonly Fecha[];
+};
+
 const reglasSueldo = (r: Repositorios): ReglaRecurrencia[] =>
   r.reglas.listarActivas().filter((regla) => regla.esSueldo);
 
@@ -142,6 +148,46 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         guardarReglaSueldo(r, 15, crearMonto(entrada.montoQuincena));
         guardarReglaSueldo(r, 'ULTIMO', crearMonto(entrada.montoFinDeMes));
         generar(r);
+      }),
+
+    /** El sueldo pendiente más antiguo y las fechas reales con las que hoy se puede confirmar. */
+    prepararConfirmacion: (): PreparacionConfirmacion | null =>
+      unidad.ejecutar((r) => {
+        const hoy = reloj.hoy();
+        const ids = reglasSueldo(r).map((regla) => regla.id);
+        const ocurrencia = r.ocurrencias.listarPendientes().find((o) => ids.includes(o.reglaId));
+        if (!ocurrencia) return null;
+        const candidatas = [sumarDias(ocurrencia.fecha, -1), ocurrencia.fecha, hoy];
+        const fechasPosibles = [...new Set(candidatas)].sort().filter((fecha) => {
+          if (fecha > hoy) return false;
+          try {
+            abrirPeriodo(ocurrencia.fecha, fecha);
+            return true;
+          } catch {
+            return false;
+          }
+        });
+        const { id, fecha, monto } = ocurrencia;
+        return { ocurrencia: { id, fecha, monto }, fechasPosibles };
+      }),
+
+    /** El corte que se haría si el sueldo llegó en `fechaReal`; null si es el primero. */
+    previsualizarCorte: (fechaReal: string): CorteQuincena | null =>
+      unidad.ejecutar((r) => {
+        const previa = ultimaConfirmada(r);
+        if (!previa) return null;
+        const fin = sumarDias(crearFecha(fechaReal), -1);
+        return calcularCorte(
+          r.cuentas.obtenerBolsa(),
+          periodoDeCorte(previa.fechaReal, fin, previa.ocurrencia.fecha),
+          r.movimientos.listar(),
+        );
+      }),
+
+    ultimoSueldoConfirmado: (): { ocurrenciaId: string; fechaReal: Fecha } | null =>
+      unidad.ejecutar((r) => {
+        const previa = ultimaConfirmada(r);
+        return previa ? { ocurrenciaId: previa.ocurrencia.id, fechaReal: previa.fechaReal } : null;
       }),
 
     obtenerConfiguracionSueldo: (): ConfiguracionSueldo =>

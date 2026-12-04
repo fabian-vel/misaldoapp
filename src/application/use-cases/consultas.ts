@@ -5,13 +5,21 @@ import {
 } from '../../domain/entities/categoria';
 import type { TipoCuenta } from '../../domain/entities/cuenta';
 import type { TipoMovimiento } from '../../domain/entities/movimiento';
+import type { Repositorios } from '../../domain/ports/repositorios';
 import type { ResumenQuincena } from '../../domain/services/resumen-quincena';
 import { saldoCuenta } from '../../domain/services/saldos';
-import type { Dinero } from '../../domain/value-objects/dinero';
-import { diferenciaDias, type Fecha } from '../../domain/value-objects/fecha';
+import { crearDinero, type Dinero } from '../../domain/value-objects/dinero';
+import { diferenciaDias, sumarDias, type Fecha } from '../../domain/value-objects/fecha';
 import type { Periodo } from '../../domain/value-objects/periodo';
 import type { Dependencias } from './dependencias';
 import { crearCasosQuincena } from './quincena';
+
+export type CuentaConSaldo = {
+  readonly id: string;
+  readonly nombre: string;
+  readonly tipo: TipoCuenta;
+  readonly saldo: Dinero;
+};
 
 export type OpcionesRegistro = {
   readonly hoy: Fecha;
@@ -31,20 +39,48 @@ export type MovimientoReciente = {
   readonly monto: Dinero;
 };
 
+type PagoProgramado = { id: string; nombre: string; fecha: Fecha; monto: Dinero };
+
 export type DatosInicio = {
   readonly hoy: Fecha;
   readonly periodo: Periodo;
   readonly resumen: ResumenQuincena;
   readonly diasParaSueldo: number;
   readonly sueldoConfigurado: boolean;
-  readonly cuentas: readonly { id: string; nombre: string; tipo: TipoCuenta; saldo: Dinero }[];
-  readonly proximosPagos: readonly { id: string; nombre: string; fecha: Fecha; monto: Dinero }[];
+  /** Presente desde un día antes del pago, mientras no se confirme. */
+  readonly sueldoPorConfirmar: { fecha: Fecha; monto: Dinero } | null;
+  readonly cuentas: readonly CuentaConSaldo[];
+  readonly proximosPagos: readonly PagoProgramado[];
   readonly recientes: readonly MovimientoReciente[];
 };
+
+export type DatosQuincena = {
+  readonly hoy: Fecha;
+  readonly periodo: Periodo;
+  readonly resumen: ResumenQuincena;
+  readonly cortes: readonly { id: string; inicio: Fecha; fin: Fecha }[];
+  readonly calendario: readonly (PagoProgramado & { esSueldo: boolean })[];
+  readonly sueldoConfirmable: boolean;
+  readonly ultimoSueldo: { ocurrenciaId: string; fechaReal: Fecha } | null;
+};
+
+/** Pendientes con el nombre de su regla, en orden de fecha. */
+function pendientesConNombre(r: Repositorios) {
+  const reglas = new Map(r.reglas.listarActivas().map((regla) => [regla.id, regla]));
+  return r.ocurrencias.listarPendientes().flatMap((o) => {
+    const regla = reglas.get(o.reglaId);
+    return regla ? [{ id: o.id, nombre: regla.nombre, fecha: o.fecha, monto: o.monto, regla }] : [];
+  });
+}
 
 export function crearConsultas(dependencias: Dependencias) {
   const { unidad, reloj } = dependencias;
   const quincena = crearCasosQuincena(dependencias);
+
+  const sueldoConfirmable = () => {
+    const preparacion = quincena.prepararConfirmacion();
+    return preparacion && preparacion.fechasPosibles.length > 0 ? preparacion.ocurrencia : null;
+  };
 
   return {
     obtenerOpcionesRegistro: (): OpcionesRegistro =>
@@ -76,8 +112,29 @@ export function crearConsultas(dependencias: Dependencias) {
         return { hoy: reloj.hoy(), cuentas, categorias, masUsada };
       }),
 
+    /** Todas las cuentas activas con su saldo a hoy; la bolsa va primero. */
+    obtenerCuentas: (): { total: Dinero; cuentas: CuentaConSaldo[] } =>
+      unidad.ejecutar((r) => {
+        const hoy = reloj.hoy();
+        const movimientos = r.movimientos.listar().filter((m) => m.fecha <= hoy);
+        const cuentas = r.cuentas
+          .listar()
+          .sort((a, b) => Number(b.tipo === 'QUINCENA') - Number(a.tipo === 'QUINCENA'))
+          .map((c) => ({
+            id: c.id,
+            nombre: c.nombre,
+            tipo: c.tipo,
+            saldo: saldoCuenta(c, movimientos),
+          }));
+        return {
+          total: crearDinero(cuentas.reduce((total, c) => total + c.saldo, 0)),
+          cuentas,
+        };
+      }),
+
     obtenerInicio: (): DatosInicio => {
       const { periodo, resumen } = quincena.obtenerResumenQuincena();
+      const porConfirmar = sueldoConfirmable();
       return unidad.ejecutar((r) => {
         const hoy = reloj.hoy();
         const movimientos = r.movimientos.listar();
@@ -91,16 +148,11 @@ export function crearConsultas(dependencias: Dependencias) {
             saldo: saldoCuenta(c, movimientos),
           }));
 
-        const reglas = new Map(r.reglas.listarActivas().map((regla) => [regla.id, regla]));
-        const proximosPagos = r.ocurrencias
-          .listarPendientes()
-          .flatMap((o) => {
-            const regla = reglas.get(o.reglaId);
-            return regla && !regla.esSueldo && regla.tipoMovimiento !== 'INGRESO'
-              ? [{ id: o.id, nombre: regla.nombre, fecha: o.fecha, monto: o.monto }]
-              : [];
-          })
-          .slice(0, 2);
+        const pendientes = pendientesConNombre(r);
+        const proximosPagos = pendientes
+          .filter((p) => !p.regla.esSueldo && p.regla.tipoMovimiento !== 'INGRESO')
+          .slice(0, 2)
+          .map(({ id, nombre, fecha, monto }) => ({ id, nombre, fecha, monto }));
 
         const nombres = new Map(r.cuentas.listar().map((c) => [c.id, c.nombre]));
         const recientes = r.movimientos.listarRecientes(5).map((m): MovimientoReciente => {
@@ -125,10 +177,44 @@ export function crearConsultas(dependencias: Dependencias) {
           periodo,
           resumen,
           diasParaSueldo: diferenciaDias(hoy, periodo.proximoPago),
-          sueldoConfigurado: [...reglas.values()].some((regla) => regla.esSueldo),
+          sueldoConfigurado: r.reglas.listarActivas().some((regla) => regla.esSueldo),
+          sueldoPorConfirmar: porConfirmar
+            ? { fecha: porConfirmar.fecha, monto: porConfirmar.monto }
+            : null,
           cuentas,
           proximosPagos,
           recientes,
+        };
+      });
+    },
+
+    obtenerQuincena: (): DatosQuincena => {
+      const { periodo, resumen } = quincena.obtenerResumenQuincena();
+      const confirmable = sueldoConfirmable() !== null;
+      const ultimoSueldo = quincena.ultimoSueldoConfirmado();
+      return unidad.ejecutar((r) => {
+        // Si el sueldo se retrasó, la quincena llega hasta hoy.
+        const finReal = sumarDias(periodo.fin, 1);
+        const limite = finReal > periodo.proximoPago ? finReal : periodo.proximoPago;
+        const calendario = pendientesConNombre(r)
+          .filter((p) => p.fecha < limite || (p.regla.esSueldo && p.fecha === limite))
+          .map(({ id, nombre, fecha, monto, regla }) => ({
+            id,
+            nombre,
+            fecha,
+            monto,
+            esSueldo: regla.esSueldo,
+          }));
+        return {
+          hoy: reloj.hoy(),
+          periodo,
+          resumen,
+          cortes: r.cortes
+            .listar()
+            .map((c) => ({ id: c.id, inicio: c.fechaInicio, fin: c.fechaFin })),
+          calendario,
+          sueldoConfirmable: confirmable,
+          ultimoSueldo,
         };
       });
     },

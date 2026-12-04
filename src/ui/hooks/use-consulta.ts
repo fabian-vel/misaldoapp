@@ -1,9 +1,10 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
-/** Lee datos al montar y vuelve a leerlos cada vez que la pantalla recupera el foco. */
-export function useConsulta<T>(leer: () => T): T {
+/** Lee datos al montar y cada vez que la pantalla recupera el foco; `recargar` lee de nuevo. */
+export function useConsulta<T>(leer: () => T): [T, () => void] {
   const [datos, setDatos] = useState(leer);
-  useFocusEffect(useCallback(() => setDatos(leer()), [leer]));
-  return datos;
+  const recargar = useCallback(() => setDatos(leer()), [leer]);
+  useFocusEffect(recargar);
+  return [datos, recargar];
 }

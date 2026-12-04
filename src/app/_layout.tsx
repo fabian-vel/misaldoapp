@@ -53,6 +53,8 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="registro" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="transferir" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="confirmar-sueldo" options={{ presentation: 'modal' }} />
         </Stack>
       )}
     </ThemeProvider>

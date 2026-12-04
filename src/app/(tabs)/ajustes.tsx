@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Banknote, ChevronRight } from 'lucide-react-native';
+import { Banknote, ChevronRight, Wallet } from 'lucide-react-native';
 
 import { casos } from '@/di/contenedor';
 import { formatearDinero } from '@/domain/value-objects/dinero';
@@ -10,11 +10,10 @@ import { useConsulta } from '@/ui/hooks/use-consulta';
 import { colores } from '@/ui/theme/tokens';
 
 const leerSueldo = () => casos().quincena.obtenerConfiguracionSueldo();
+const flecha = <ChevronRight size={18} strokeWidth={1.8} color={colores['text-dim']} />;
 
 export default function AjustesScreen() {
-  const configuracion = useConsulta(leerSueldo);
-
-  const { montoQuincena, montoFinDeMes } = configuracion;
+  const [{ montoQuincena, montoFinDeMes }] = useConsulta(leerSueldo);
   const resumen =
     montoQuincena && montoFinDeMes
       ? `${formatearDinero(montoQuincena)} y ${formatearDinero(montoFinDeMes)}`
@@ -27,8 +26,15 @@ export default function AjustesScreen() {
           titulo="Sueldo y días de pago"
           subtitulo={resumen}
           Icono={Banknote}
-          derecha={<ChevronRight size={18} strokeWidth={1.8} color={colores['text-dim']} />}
+          derecha={flecha}
           onPress={() => router.push('/sueldo')}
+        />
+        <ListRow
+          titulo="Cuentas y billeteras"
+          subtitulo="Saldos, crear cuentas y transferir"
+          Icono={Wallet}
+          derecha={flecha}
+          onPress={() => router.push('/cuentas')}
         />
       </Card>
     </Screen>

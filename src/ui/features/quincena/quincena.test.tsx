@@ -1,0 +1,201 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import type { DatosQuincena } from '@/application/use-cases/consultas';
+import type { Categoria } from '@/domain/entities/categoria';
+import type { CorteQuincena, ResumenQuincena } from '@/domain/services/resumen-quincena';
+import { crearDinero, crearMonto } from '@/domain/value-objects/dinero';
+import { crearFecha } from '@/domain/value-objects/fecha';
+import { abrirPeriodo } from '@/domain/value-objects/periodo';
+
+import { FormularioConfirmacion } from './FormularioConfirmacion';
+import { VistaQuincena } from './VistaQuincena';
+
+const f = crearFecha;
+const dineros = <T extends string>(valores: Record<T, number>) =>
+  Object.fromEntries(
+    Object.entries(valores).map(([k, v]) => [k, crearDinero(v as number)]),
+  ) as Record<T, ReturnType<typeof crearDinero>>;
+
+const corte: CorteQuincena = dineros({
+  saldoAnterior: 120000,
+  ingresos: 3080000,
+  descuentos: 0,
+  gastos: 1513400,
+  pagosDeuda: 200000,
+  transferidoEntrada: 0,
+  transferidoSalida: 200000,
+  sobrante: 1286600,
+});
+
+const cat = (id: string, nombre: string, tipo: Categoria['tipo']): Categoria => ({
+  id,
+  nombre,
+  tipo,
+  icono: '',
+  orden: 0,
+  archivada: false,
+});
+
+describe('FormularioConfirmacion', () => {
+  const preparacion = {
+    ocurrencia: { id: 'o30', fecha: f('2026-11-30'), monto: crearMonto(3000000) },
+    fechasPosibles: [f('2026-11-29'), f('2026-11-30')],
+  };
+  const categorias = {
+    INGRESO: [cat('horas', 'Horas extra', 'INGRESO'), cat('bono', 'Bono', 'INGRESO')],
+    DESCUENTO: [cat('libranza', 'Libranza', 'DESCUENTO')],
+  };
+
+  test('confirma con fecha real y novedades, mostrando el corte', async () => {
+    const onConfirmar = jest.fn();
+    const previsualizar = jest.fn(() => corte);
+    await render(
+      <FormularioConfirmacion
+        preparacion={preparacion}
+        categorias={categorias}
+        previsualizar={previsualizar}
+        onConfirmar={onConfirmar}
+        onCerrar={jest.fn()}
+      />,
+    );
+    expect(screen.getByDisplayValue('$ 3.000.000')).toBeTruthy();
+    expect(screen.getByText('$ 1.286.600')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Llegó el 29 nov' }));
+    expect(previsualizar).toHaveBeenLastCalledWith('2026-11-29');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Bono' }));
+    await fireEvent.changeText(screen.getByLabelText('Valor de la novedad'), '250000');
+    await fireEvent.press(screen.getByRole('button', { name: 'Agregar novedad' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Descuento' }));
+    await fireEvent.changeText(screen.getByLabelText('Valor de la novedad'), '100000');
+    await fireEvent.press(screen.getByRole('button', { name: 'Agregar novedad' }));
+    expect(screen.getByText('$ 4.436.600')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirmar y hacer corte' }));
+    expect(onConfirmar).toHaveBeenCalledWith({
+      ocurrenciaId: 'o30',
+      monto: 3000000,
+      fechaReal: '2026-11-29',
+      novedades: [
+        { tipo: 'INGRESO', categoriaId: 'bono', monto: 250000 },
+        { tipo: 'DESCUENTO', categoriaId: 'libranza', monto: 100000 },
+      ],
+    });
+  });
+
+  test('el primer sueldo se confirma sin corte', async () => {
+    await render(
+      <FormularioConfirmacion
+        preparacion={preparacion}
+        categorias={categorias}
+        previsualizar={() => null}
+        onConfirmar={jest.fn()}
+        onCerrar={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Confirmar quincena' })).toBeTruthy();
+    expect(screen.queryByText('Corte de la quincena que termina')).toBeNull();
+  });
+
+  test('si todavía no se puede, dice desde cuándo', async () => {
+    await render(
+      <FormularioConfirmacion
+        preparacion={{ ...preparacion, fechasPosibles: [] }}
+        categorias={categorias}
+        previsualizar={() => null}
+        onConfirmar={jest.fn()}
+        onCerrar={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('Podrás confirmarla desde el 29 nov.')).toBeTruthy();
+  });
+});
+
+describe('VistaQuincena', () => {
+  const resumen = {
+    ...corte,
+    ...dineros({ disponible: 1840500, pendientes: 553900, teQuedaria: 1286600 }),
+  } as ResumenQuincena;
+  const datos: DatosQuincena = {
+    hoy: f('2026-11-22'),
+    periodo: abrirPeriodo(f('2026-11-15'), f('2026-11-15')),
+    resumen,
+    cortes: [{ id: 'c1', inicio: f('2026-10-31'), fin: f('2026-11-14') }],
+    calendario: [
+      {
+        id: 'p1',
+        nombre: 'Netflix',
+        fecha: f('2026-11-25'),
+        monto: crearMonto(38900),
+        esSueldo: false,
+      },
+      {
+        id: 's',
+        nombre: 'Sueldo fin de mes',
+        fecha: f('2026-11-30'),
+        monto: crearMonto(3200000),
+        esSueldo: true,
+      },
+    ],
+    sueldoConfirmable: false,
+    ultimoSueldo: { ocurrenciaId: 'o15', fechaReal: f('2026-11-15') },
+  };
+
+  test('muestra lo que te quedaría, el calendario y permite deshacer', async () => {
+    const onDeshacer = jest.fn();
+    const onPasarSobrante = jest.fn();
+    await render(
+      <VistaQuincena
+        datos={datos}
+        seleccion={null}
+        corte={null}
+        onSeleccionar={jest.fn()}
+        onPasarSobrante={onPasarSobrante}
+        onConfirmar={jest.fn()}
+        onDeshacer={onDeshacer}
+      />,
+    );
+    expect(screen.getByText('$ 1.286.600')).toBeTruthy();
+    expect(screen.getByText('− $ 553.900')).toBeTruthy();
+    expect(screen.getByText('Netflix')).toBeTruthy();
+    expect(screen.getByText('+ $ 3.200.000')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Pasar sobrante a una cuenta' }));
+    expect(onPasarSobrante).toHaveBeenCalled();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Deshacer la confirmación del sueldo del 15 nov' }),
+    );
+    expect(onDeshacer).toHaveBeenCalled();
+  });
+
+  test('permite elegir una quincena anterior y ver su corte', async () => {
+    const onSeleccionar = jest.fn();
+    const { rerender } = await render(
+      <VistaQuincena
+        datos={datos}
+        seleccion={null}
+        corte={null}
+        onSeleccionar={onSeleccionar}
+        onPasarSobrante={jest.fn()}
+        onConfirmar={jest.fn()}
+        onDeshacer={jest.fn()}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: '31 oct – 14 nov' }));
+    expect(onSeleccionar).toHaveBeenCalledWith('c1');
+
+    await rerender(
+      <VistaQuincena
+        datos={datos}
+        seleccion="c1"
+        corte={{ periodo: datos.periodo, corte }}
+        onSeleccionar={onSeleccionar}
+        onPasarSobrante={jest.fn()}
+        onConfirmar={jest.fn()}
+        onDeshacer={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('Sobrante que pasó')).toBeTruthy();
+    expect(screen.queryByText('Calendario de pagos')).toBeNull();
+  });
+});

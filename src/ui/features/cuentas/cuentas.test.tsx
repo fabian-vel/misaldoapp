@@ -1,0 +1,102 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import type { CuentaConSaldo } from '@/application/use-cases/consultas';
+import { crearDinero } from '@/domain/value-objects/dinero';
+
+import { FormularioTransferencia } from './FormularioTransferencia';
+import { ListaCuentas } from './ListaCuentas';
+
+const cuentas: CuentaConSaldo[] = [
+  { id: 'q', nombre: 'Quincena', tipo: 'QUINCENA', saldo: crearDinero(500000) },
+  { id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', saldo: crearDinero(20000) },
+  { id: 'a', nombre: 'Ahorros', tipo: 'AHORRO', saldo: crearDinero(0) },
+];
+
+const escribir = async (digitos: string) => {
+  for (const d of digitos) await fireEvent.press(screen.getByRole('button', { name: d }));
+};
+
+describe('FormularioTransferencia', () => {
+  test('pasa desde la quincena a la primera cuenta por defecto', async () => {
+    const onTransferir = jest.fn();
+    await render(
+      <FormularioTransferencia
+        cuentas={cuentas}
+        onTransferir={onTransferir}
+        onCerrar={jest.fn()}
+      />,
+    );
+    await escribir('2');
+    await fireEvent.press(screen.getByRole('button', { name: '000' }));
+    expect(screen.getByText('Quedarían $ 498.000 en Quincena')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Pasar a Nequi' }));
+    expect(onTransferir).toHaveBeenCalledWith({
+      monto: 2000,
+      cuentaOrigenId: 'q',
+      cuentaDestinoId: 'n',
+    });
+  });
+
+  test('no deja pasar más de lo disponible desde la quincena', async () => {
+    await render(
+      <FormularioTransferencia cuentas={cuentas} onTransferir={jest.fn()} onCerrar={jest.fn()} />,
+    );
+    await escribir('600');
+    await fireEvent.press(screen.getByRole('button', { name: '000' }));
+    expect(screen.getByText('Supera lo disponible')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pasar a Nequi' })).toBeDisabled();
+  });
+
+  test('"Todo el disponible" llena el saldo y se puede cambiar el destino', async () => {
+    const onTransferir = jest.fn();
+    await render(
+      <FormularioTransferencia
+        cuentas={cuentas}
+        onTransferir={onTransferir}
+        onCerrar={jest.fn()}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Todo el disponible' }));
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Ahorros' })[1]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Pasar a Ahorros' }));
+    expect(onTransferir).toHaveBeenCalledWith({
+      monto: 500000,
+      cuentaOrigenId: 'q',
+      cuentaDestinoId: 'a',
+    });
+  });
+
+  test('sin otra cuenta pide crearla', async () => {
+    await render(
+      <FormularioTransferencia
+        cuentas={cuentas.slice(0, 1)}
+        onTransferir={jest.fn()}
+        onCerrar={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('Necesitas otra cuenta')).toBeTruthy();
+  });
+});
+
+test('ListaCuentas muestra el total y crea una cuenta', async () => {
+  const onCrear = jest.fn();
+  await render(
+    <ListaCuentas
+      total={crearDinero(520000)}
+      cuentas={cuentas}
+      onCrear={onCrear}
+      onTransferir={jest.fn()}
+    />,
+  );
+  expect(screen.getByText('$ 520.000')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar cuenta o billetera' }));
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Daviplata');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Ahorro' }));
+  await fireEvent.changeText(screen.getByLabelText('Saldo actual'), '15000');
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear cuenta' }));
+  expect(onCrear).toHaveBeenCalledWith({
+    nombre: 'Daviplata',
+    tipo: 'AHORRO',
+    saldoInicial: 15000,
+  });
+});

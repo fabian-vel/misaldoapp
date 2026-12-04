@@ -23,3 +23,10 @@ export function formatearFechaRelativa(fecha: Fecha, hoy: Fecha): string {
   if (dias === 1) return 'Mañana';
   return formatearFechaCorta(fecha);
 }
+
+/** `15 – 29 nov` o, si cambia de mes, `30 nov – 14 dic`. */
+export function formatearRango(inicio: Fecha, fin: Fecha): string {
+  const mismoMes = inicio.slice(0, 7) === fin.slice(0, 7);
+  const desde = mismoMes ? String(descomponerFecha(inicio).dia) : formatearFechaCorta(inicio);
+  return `${desde} – ${formatearFechaCorta(fin)}`;
+}

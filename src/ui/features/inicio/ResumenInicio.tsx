@@ -1,9 +1,10 @@
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { DatosInicio } from '@/application/use-cases/consultas';
 import type { ResumenQuincena } from '@/domain/services/resumen-quincena';
 import { crearDinero, formatearDinero } from '@/domain/value-objects/dinero';
 import { Amount } from '@/ui/components/Amount';
+import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { Card } from '@/ui/components/Card';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { ListRow } from '@/ui/components/ListRow';
@@ -37,15 +38,34 @@ const Titulo = ({ children }: { children: string }) => (
   <Text className="font-body-semibold text-[16px] text-text">{children}</Text>
 );
 
-export function ResumenInicio({ datos }: { datos: DatosInicio }) {
+type Props = {
+  datos: DatosInicio;
+  onConfirmar: () => void;
+  onVerCuentas: () => void;
+};
+
+export function ResumenInicio({ datos, onConfirmar, onVerCuentas }: Props) {
   const { resumen, hoy } = datos;
   const { entro, salio, progreso } = totalesQuincena(resumen);
+  const porConfirmar = datos.sueldoPorConfirmar;
 
   return (
     <ScrollView
       contentContainerClassName="gap-[22px] pb-8 pt-5"
       showsVerticalScrollIndicator={false}
     >
+      {porConfirmar ? (
+        <Card className="gap-3 border-accent">
+          <Text className="font-body text-[14px] text-text">
+            ¿Ya te llegó la quincena del {formatearFechaCorta(porConfirmar.fecha)}?
+          </Text>
+          <BotonPrincipal
+            etiqueta={`Confirmar quincena · ${formatearDinero(porConfirmar.monto)}`}
+            onPress={onConfirmar}
+          />
+        </Card>
+      ) : null}
+
       <Card grande className="gap-4">
         <View className="gap-1.5">
           <Text className="font-body text-[13px] text-text-muted">Disponible esta quincena</Text>
@@ -72,7 +92,12 @@ export function ResumenInicio({ datos }: { datos: DatosInicio }) {
 
       {datos.cuentas.length > 0 ? (
         <View className="gap-3">
-          <Titulo>Mis cuentas</Titulo>
+          <View className="flex-row items-center justify-between">
+            <Titulo>Mis cuentas</Titulo>
+            <Pressable accessibilityRole="button" hitSlop={10} onPress={onVerCuentas}>
+              <Text className="font-body text-[13px] text-text-muted">Ver todas</Text>
+            </Pressable>
+          </View>
           <View className="flex-row flex-wrap gap-2">
             {datos.cuentas.map((cuenta) => (
               <View key={cuenta.id} className="min-w-[30%] grow gap-1 rounded-tile bg-surface p-3">

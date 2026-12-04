@@ -1,0 +1,159 @@
+import { Repeat } from 'lucide-react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+
+import type { DatosQuincena } from '@/application/use-cases/consultas';
+import type { CorteQuincena } from '@/domain/services/resumen-quincena';
+import { crearDinero, type Dinero } from '@/domain/value-objects/dinero';
+import type { Periodo } from '@/domain/value-objects/periodo';
+import { Amount } from '@/ui/components/Amount';
+import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
+import { Card } from '@/ui/components/Card';
+import { Chip } from '@/ui/components/Chip';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { ListRow } from '@/ui/components/ListRow';
+import { formatearFechaCorta, formatearFechaRelativa, formatearRango } from '@/ui/formato';
+import { iconoPorNombre } from '@/ui/iconos';
+
+function Fila({
+  etiqueta,
+  valor,
+  signo,
+}: {
+  etiqueta: string;
+  valor: Dinero;
+  signo?: 'ingreso' | 'gasto';
+}) {
+  return (
+    <View className="flex-row items-center justify-between">
+      <Text className="font-body text-[14px] text-text-muted">{etiqueta}</Text>
+      <Amount valor={valor} signo={signo} />
+    </View>
+  );
+}
+
+function TarjetaCorte({ corte }: { corte: CorteQuincena }) {
+  const d = crearDinero;
+  return (
+    <Card grande className="gap-3">
+      <Fila etiqueta="Saldo anterior" valor={corte.saldoAnterior} />
+      <Fila etiqueta="Entró" valor={d(corte.ingresos + corte.transferidoEntrada)} signo="ingreso" />
+      <Fila
+        etiqueta="Gastos y pagos"
+        valor={d(corte.gastos + corte.descuentos + corte.pagosDeuda)}
+        signo="gasto"
+      />
+      <Fila etiqueta="Pasado a cuentas" valor={corte.transferidoSalida} signo="gasto" />
+      <View className="h-px bg-border" />
+      <Text className="font-body text-[13px] text-text-muted">Sobrante que pasó</Text>
+      <Amount valor={corte.sobrante} tamano="total" className="text-accent" />
+    </Card>
+  );
+}
+
+type Props = {
+  datos: DatosQuincena;
+  /** null = quincena actual. */
+  seleccion: string | null;
+  corte: { periodo: Periodo; corte: CorteQuincena } | null;
+  onSeleccionar: (corteId: string | null) => void;
+  onPasarSobrante: () => void;
+  onConfirmar: () => void;
+  onDeshacer: () => void;
+};
+
+export function VistaQuincena({
+  datos,
+  seleccion,
+  corte,
+  onSeleccionar,
+  onPasarSobrante,
+  onConfirmar,
+  onDeshacer,
+}: Props) {
+  const { resumen, hoy } = datos;
+  const viendoCorte = seleccion !== null && corte !== null;
+
+  return (
+    <ScrollView contentContainerClassName="gap-5 pb-8 pt-5" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerClassName="gap-1.5"
+      >
+        <Chip
+          etiqueta={`Actual · ${formatearRango(datos.periodo.inicio, datos.periodo.fin)}`}
+          seleccionado={!viendoCorte}
+          onPress={() => onSeleccionar(null)}
+        />
+        {datos.cortes.map((c) => (
+          <Chip
+            key={c.id}
+            etiqueta={formatearRango(c.inicio, c.fin)}
+            seleccionado={seleccion === c.id}
+            onPress={() => onSeleccionar(c.id)}
+          />
+        ))}
+      </ScrollView>
+
+      {viendoCorte ? (
+        <TarjetaCorte corte={corte.corte} />
+      ) : (
+        <>
+          <Card grande className="gap-3">
+            <Fila etiqueta="Saldo anterior" valor={resumen.saldoAnterior} />
+            <Fila etiqueta="Disponible hoy" valor={resumen.disponible} />
+            <Fila etiqueta="Pagos pendientes" valor={resumen.pendientes} signo="gasto" />
+            <View className="h-px bg-border" />
+            <Text className="font-body text-[13px] text-text-muted">Te quedaría para gastar</Text>
+            <Amount valor={resumen.teQuedaria} tamano="total" className="text-accent" />
+            {resumen.disponible > 0 ? (
+              <BotonPrincipal etiqueta="Pasar sobrante a una cuenta" onPress={onPasarSobrante} />
+            ) : null}
+          </Card>
+
+          <View className="gap-1.5">
+            <Text className="font-body-semibold text-[16px] text-text">Calendario de pagos</Text>
+            {datos.calendario.length === 0 ? (
+              <EmptyState
+                titulo="Sin pagos pendientes"
+                descripcion="Aquí verás el sueldo y tus pagos programados de esta quincena."
+              />
+            ) : (
+              datos.calendario.map((pago) => (
+                <ListRow
+                  key={pago.id}
+                  titulo={pago.esSueldo ? 'Sueldo' : pago.nombre}
+                  subtitulo={`${formatearFechaRelativa(pago.fecha, hoy)}${
+                    pago.esSueldo && datos.sueldoConfirmable ? ' · toca para confirmar' : ''
+                  }`}
+                  Icono={pago.esSueldo ? Repeat : iconoPorNombre('')}
+                  onPress={pago.esSueldo && datos.sueldoConfirmable ? onConfirmar : undefined}
+                  derecha={
+                    <Amount
+                      valor={pago.monto}
+                      signo={pago.esSueldo ? 'ingreso' : 'gasto'}
+                      className={pago.esSueldo ? 'text-accent' : 'text-text'}
+                    />
+                  }
+                />
+              ))
+            )}
+          </View>
+
+          {datos.ultimoSueldo ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onDeshacer}
+              className="min-h-11 justify-center"
+            >
+              <Text className="text-center font-body text-[13px] text-text-muted underline">
+                Deshacer la confirmación del sueldo del{' '}
+                {formatearFechaCorta(datos.ultimoSueldo.fechaReal)}
+              </Text>
+            </Pressable>
+          ) : null}
+        </>
+      )}
+    </ScrollView>
+  );
+}
