@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { casos } from '@/di/contenedor';
+import { vibrarAlGuardar } from '@/ui/haptico';
 import {
   FormularioRegistro,
   type EntradaRegistro,
@@ -15,6 +16,7 @@ export default function RegistroScreen() {
     if (entrada.clase === 'pago') casos().deudas.registrarPagoDeuda(entrada.datos);
     else if (entrada.clase === 'compra') casos().deudas.registrarCompraCredito(entrada.datos);
     else casos().movimientos.registrarMovimiento(entrada.datos);
+    vibrarAlGuardar();
     router.back();
   };
 

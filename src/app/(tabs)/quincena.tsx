@@ -7,6 +7,7 @@ import { ErrorDominio } from '@/domain/errors/error-dominio';
 import { Screen } from '@/ui/components/Screen';
 import { VistaQuincena } from '@/ui/features/quincena/VistaQuincena';
 import { formatearFechaCorta } from '@/ui/formato';
+import { vibrarAlGuardar } from '@/ui/haptico';
 import { useConsulta } from '@/ui/hooks/use-consulta';
 
 const leerQuincena = () => casos().consultas.obtenerQuincena();
@@ -68,7 +69,12 @@ export default function QuincenaScreen() {
         onPasarSobrante={() => router.push('/transferir')}
         onConfirmar={() => router.push('/confirmar-sueldo')}
         onDeshacer={deshacer}
-        onMarcar={(id) => ejecutar(() => casos().pagosProgramados.marcarOcurrenciaPagada(id))}
+        onMarcar={(id) =>
+          ejecutar(() => {
+            casos().pagosProgramados.marcarOcurrenciaPagada(id);
+            vibrarAlGuardar();
+          })
+        }
         onDesmarcar={(id) => ejecutar(() => casos().pagosProgramados.desmarcarOcurrencia(id))}
       />
     </Screen>
