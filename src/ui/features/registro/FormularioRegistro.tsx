@@ -4,33 +4,43 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { OpcionesRegistro } from '@/application/use-cases/consultas';
+import type { EntradaCompraCredito, EntradaPagoDeuda } from '@/application/use-cases/deudas';
 import type { EntradaMovimiento } from '@/application/use-cases/movimientos';
 import type { MedioPago } from '@/domain/entities/movimiento';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
 import { crearDinero } from '@/domain/value-objects/dinero';
 import { sumarDias } from '@/domain/value-objects/fecha';
 import { Amount } from '@/ui/components/Amount';
+import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { Chip } from '@/ui/components/Chip';
 import { Keypad } from '@/ui/components/Keypad';
 import { Segmented } from '@/ui/components/Segmented';
 import { colores } from '@/ui/theme/tokens';
 
-type Tipo = EntradaMovimiento['tipo'];
+type Tipo = EntradaMovimiento['tipo'] | 'PAGO';
+
+export type EntradaRegistro =
+  | { clase: 'movimiento'; datos: EntradaMovimiento }
+  | { clase: 'pago'; datos: EntradaPagoDeuda }
+  | { clase: 'compra'; datos: EntradaCompraCredito };
 
 const TIPOS: { valor: Tipo; etiqueta: string }[] = [
   { valor: 'GASTO', etiqueta: 'Gasto' },
   { valor: 'INGRESO', etiqueta: 'Ingreso' },
   { valor: 'DESCUENTO', etiqueta: 'Descuento' },
+  { valor: 'PAGO', etiqueta: 'Pago' },
 ];
 const PREGUNTA: Record<Tipo, string> = {
   GASTO: '¿Cuánto gastaste?',
   INGRESO: '¿Cuánto recibiste?',
   DESCUENTO: '¿Cuánto te descontaron?',
+  PAGO: '¿Cuánto pagaste?',
 };
 const BOTON: Record<Tipo, string> = {
   GASTO: 'Guardar gasto',
   INGRESO: 'Guardar ingreso',
   DESCUENTO: 'Guardar descuento',
+  PAGO: 'Registrar pago',
 };
 const MEDIOS: { valor: MedioPago; etiqueta: string }[] = [
   { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
@@ -41,44 +51,109 @@ const MEDIOS: { valor: MedioPago; etiqueta: string }[] = [
 
 type Props = {
   opciones: OpcionesRegistro;
-  onGuardar: (entrada: EntradaMovimiento) => void;
+  /** Abre el formulario listo para pagar una deuda o comprar con una tarjeta. */
+  inicial?: { pagarDeudaId?: string; tarjetaId?: string };
+  onGuardar: (entrada: EntradaRegistro) => void;
   onCerrar: () => void;
 };
 
-export function FormularioRegistro({ opciones, onGuardar, onCerrar }: Props) {
+function Opcion(props: { etiqueta: string; activa: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: props.activa }}
+      onPress={props.onPress}
+      className={`h-11 grow basis-[31%] items-center justify-center rounded-chip border bg-surface px-2 ${
+        props.activa ? 'border-accent' : 'border-border'
+      }`}
+    >
+      <Text
+        numberOfLines={1}
+        className={`font-body-medium text-[13px] ${props.activa ? 'text-accent' : 'text-text'}`}
+      >
+        {props.etiqueta}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: Props) {
   const { top, bottom } = useSafeAreaInsets();
-  const [tipo, setTipo] = useState<Tipo>('GASTO');
-  const [digitos, setDigitos] = useState('');
+  const deudaInicial = opciones.deudas.find((d) => d.id === inicial?.pagarDeudaId);
+  const tarjetaInicial = opciones.tarjetas.findIndex((t) => t.id === inicial?.tarjetaId);
+
+  const [tipo, setTipo] = useState<Tipo>(deudaInicial ? 'PAGO' : 'GASTO');
+  const [digitos, setDigitos] = useState(deudaInicial?.cuota ? String(deudaInicial.cuota) : '');
   const [categoriaId, setCategoriaId] = useState<string | null>(null);
-  const [cuenta, setCuenta] = useState(0);
+  const [deudaId, setDeudaId] = useState<string | null>(deudaInicial?.id ?? null);
+  const [cuenta, setCuenta] = useState(
+    tarjetaInicial >= 0 ? opciones.cuentas.length + tarjetaInicial : 0,
+  );
   const [medio, setMedio] = useState(0);
   const [ayer, setAyer] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const categorias = opciones.categorias[tipo];
-  const elegida =
+  const esPago = tipo === 'PAGO';
+  // Las tarjetas solo aparecen como cuenta de un gasto: ese gasto es una compra a crédito.
+  const cuentas = [
+    ...opciones.cuentas.map((c) => ({ ...c, credito: false })),
+    ...(tipo === 'GASTO'
+      ? opciones.tarjetas.map((t) => ({ id: t.id, nombre: `${t.nombre} (crédito)`, credito: true }))
+      : []),
+  ];
+  const cuentaElegida = cuentas[cuenta] ?? cuentas[0];
+  const conMedio = esPago || (tipo === 'GASTO' && !cuentaElegida?.credito);
+
+  const categorias = esPago ? [] : opciones.categorias[tipo];
+  const categoria =
     categorias.find((c) => c.id === categoriaId)?.id ??
-    opciones.masUsada[tipo] ??
+    (esPago ? null : opciones.masUsada[tipo]) ??
     categorias[0]?.id ??
     null;
+  const deuda = opciones.deudas.find((d) => d.id === deudaId) ?? opciones.deudas[0];
   const monto = Number(digitos || '0');
-  const valido = monto > 0 && elegida !== null;
+  const valido = monto > 0 && (esPago ? deuda !== undefined : categoria !== null);
 
   const guardar = () => {
-    if (!elegida) return;
+    const fecha = ayer ? sumarDias(opciones.hoy, -1) : opciones.hoy;
+    const medioPago = conMedio ? MEDIOS[medio].valor : null;
     try {
-      onGuardar({
-        tipo,
-        monto,
-        categoriaId: elegida,
-        fecha: ayer ? sumarDias(opciones.hoy, -1) : opciones.hoy,
-        cuentaId: opciones.cuentas[cuenta]?.id,
-        medioPago: tipo === 'GASTO' ? MEDIOS[medio].valor : null,
-      });
+      if (esPago) {
+        if (!deuda) return;
+        onGuardar({
+          clase: 'pago',
+          datos: { deudaId: deuda.id, monto, cuentaId: cuentaElegida?.id, medioPago, fecha },
+        });
+      } else if (!categoria) {
+        return;
+      } else if (cuentaElegida?.credito) {
+        onGuardar({
+          clase: 'compra',
+          datos: { deudaId: cuentaElegida.id, monto, categoriaId: categoria, fecha },
+        });
+      } else {
+        onGuardar({
+          clase: 'movimiento',
+          datos: {
+            tipo,
+            monto,
+            categoriaId: categoria,
+            fecha,
+            cuentaId: cuentaElegida?.id,
+            medioPago,
+          },
+        });
+      }
     } catch (e) {
       if (!(e instanceof ErrorDominio)) console.error(e);
       setError(e instanceof ErrorDominio ? e.message : 'No se pudo guardar. Intenta de nuevo.');
     }
+  };
+
+  const elegirDeuda = (id: string) => {
+    setDeudaId(id);
+    const cuota = opciones.deudas.find((d) => d.id === id)?.cuota;
+    if (!digitos && cuota) setDigitos(String(cuota));
   };
 
   return (
@@ -104,6 +179,7 @@ export function FormularioRegistro({ opciones, onGuardar, onCerrar }: Props) {
             onChange={(nuevo) => {
               setTipo(nuevo);
               setCategoriaId(null);
+              setCuenta(0);
               setError(null);
             }}
           />
@@ -128,11 +204,11 @@ export function FormularioRegistro({ opciones, onGuardar, onCerrar }: Props) {
             onPress={() => setAyer(!ayer)}
           />
           <Chip
-            etiqueta={opciones.cuentas[cuenta]?.nombre ?? 'Quincena'}
+            etiqueta={cuentaElegida?.nombre ?? 'Quincena'}
             Icono={Wallet}
-            onPress={() => setCuenta((cuenta + 1) % Math.max(opciones.cuentas.length, 1))}
+            onPress={() => setCuenta((cuenta + 1) % Math.max(cuentas.length, 1))}
           />
-          {tipo === 'GASTO' ? (
+          {conMedio ? (
             <Chip
               etiqueta={MEDIOS[medio].etiqueta}
               Icono={CreditCard}
@@ -141,28 +217,30 @@ export function FormularioRegistro({ opciones, onGuardar, onCerrar }: Props) {
           ) : null}
         </View>
 
+        {esPago && opciones.deudas.length === 0 ? (
+          <Text className="text-center font-body text-[13px] text-text-muted">
+            No tienes deudas activas. Agrégalas en la pestaña Deudas.
+          </Text>
+        ) : null}
+
         <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
-          {categorias.map((categoria) => {
-            const activa = categoria.id === elegida;
-            return (
-              <Pressable
-                key={categoria.id}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: activa }}
-                onPress={() => setCategoriaId(categoria.id)}
-                className={`h-11 grow basis-[31%] items-center justify-center rounded-chip border bg-surface ${
-                  activa ? 'border-accent' : 'border-border'
-                }`}
-              >
-                <Text
-                  numberOfLines={1}
-                  className={`font-body-medium text-[13px] ${activa ? 'text-accent' : 'text-text'}`}
-                >
-                  {categoria.nombre}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {esPago
+            ? opciones.deudas.map((d) => (
+                <Opcion
+                  key={d.id}
+                  etiqueta={d.nombre}
+                  activa={d.id === deuda?.id}
+                  onPress={() => elegirDeuda(d.id)}
+                />
+              ))
+            : categorias.map((c) => (
+                <Opcion
+                  key={c.id}
+                  etiqueta={c.nombre}
+                  activa={c.id === categoria}
+                  onPress={() => setCategoriaId(c.id)}
+                />
+              ))}
         </View>
       </ScrollView>
 
@@ -173,21 +251,11 @@ export function FormularioRegistro({ opciones, onGuardar, onCerrar }: Props) {
             {error}
           </Text>
         ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !valido }}
-          disabled={!valido}
+        <BotonPrincipal
+          etiqueta={cuentaElegida?.credito && tipo === 'GASTO' ? 'Guardar en tarjeta' : BOTON[tipo]}
           onPress={guardar}
-          className={`h-14 items-center justify-center rounded-tile ${
-            valido ? 'bg-accent' : 'bg-surface-2'
-          }`}
-        >
-          <Text
-            className={`font-body-semibold text-[16px] ${valido ? 'text-on-accent' : 'text-text-dim'}`}
-          >
-            {BOTON[tipo]}
-          </Text>
-        </Pressable>
+          deshabilitado={!valido}
+        />
       </View>
     </View>
   );

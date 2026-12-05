@@ -17,6 +17,7 @@ import {
   Ticket,
   TreePalm,
   Wallet,
+  CreditCard,
   type LucideIcon,
 } from 'lucide-react-native';
 
@@ -39,6 +40,7 @@ const ICONOS: Record<string, LucideIcon> = {
   stethoscope: Stethoscope,
   ticket: Ticket,
   wallet: Wallet,
+  'credit-card': CreditCard,
 };
 
 export const iconoPorNombre = (nombre: string): LucideIcon => ICONOS[nombre] ?? CircleEllipsis;

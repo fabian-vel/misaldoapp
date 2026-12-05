@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { OpcionesRegistro } from '@/application/use-cases/consultas';
 import type { Categoria, TipoCategoria } from '@/domain/entities/categoria';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
+import { crearMonto } from '@/domain/value-objects/dinero';
 import { crearFecha } from '@/domain/value-objects/fecha';
 
 import { FormularioRegistro } from './FormularioRegistro';
@@ -28,17 +29,32 @@ const opciones: OpcionesRegistro = {
     DESCUENTO: [cat('libranza', 'Libranza', 'DESCUENTO')],
   },
   masUsada: { GASTO: 'comida', INGRESO: null, DESCUENTO: null },
+  deudas: [
+    { id: 'moto', nombre: 'Préstamo moto', cuota: crearMonto(610000) },
+    { id: 'visa', nombre: 'Visa', cuota: null },
+  ],
+  tarjetas: [{ id: 'visa', nombre: 'Visa' }],
 };
 
 const escribir = async (digitos: string) => {
   for (const d of digitos) await fireEvent.press(screen.getByRole('button', { name: d }));
 };
+const renderizar = (
+  onGuardar: jest.Mock,
+  inicial?: { pagarDeudaId?: string; tarjetaId?: string },
+) =>
+  render(
+    <FormularioRegistro
+      opciones={opciones}
+      inicial={inicial}
+      onGuardar={onGuardar}
+      onCerrar={jest.fn()}
+    />,
+  );
 
 test('un gasto se guarda con lo que viene por defecto', async () => {
   const onGuardar = jest.fn();
-  await render(
-    <FormularioRegistro opciones={opciones} onGuardar={onGuardar} onCerrar={jest.fn()} />,
-  );
+  await renderizar(onGuardar);
 
   const guardar = screen.getByRole('button', { name: 'Guardar gasto' });
   expect(guardar).toBeDisabled();
@@ -50,20 +66,21 @@ test('un gasto se guarda con lo que viene por defecto', async () => {
   await fireEvent.press(guardar);
 
   expect(onGuardar).toHaveBeenCalledWith({
-    tipo: 'GASTO',
-    monto: 86000,
-    categoriaId: 'comida',
-    fecha: '2026-11-22',
-    cuentaId: 'cuenta-quincena',
-    medioPago: 'EFECTIVO',
+    clase: 'movimiento',
+    datos: {
+      tipo: 'GASTO',
+      monto: 86000,
+      categoriaId: 'comida',
+      fecha: '2026-11-22',
+      cuentaId: 'cuenta-quincena',
+      medioPago: 'EFECTIVO',
+    },
   });
 });
 
 test('cambia fecha, cuenta, medio y categoría', async () => {
   const onGuardar = jest.fn();
-  await render(
-    <FormularioRegistro opciones={opciones} onGuardar={onGuardar} onCerrar={jest.fn()} />,
-  );
+  await renderizar(onGuardar);
   await escribir('5');
   await fireEvent.press(screen.getByRole('button', { name: 'Hoy' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Quincena' }));
@@ -72,40 +89,85 @@ test('cambia fecha, cuenta, medio y categoría', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar gasto' }));
 
   expect(onGuardar).toHaveBeenCalledWith({
-    tipo: 'GASTO',
-    monto: 5,
-    categoriaId: 'mercado',
-    fecha: '2026-11-21',
-    cuentaId: 'nequi',
-    medioPago: 'DEBITO',
+    clase: 'movimiento',
+    datos: {
+      tipo: 'GASTO',
+      monto: 5,
+      categoriaId: 'mercado',
+      fecha: '2026-11-21',
+      cuentaId: 'nequi',
+      medioPago: 'DEBITO',
+    },
   });
 });
 
 test('un ingreso usa sus categorías y no lleva medio de pago', async () => {
   const onGuardar = jest.fn();
-  await render(
-    <FormularioRegistro opciones={opciones} onGuardar={onGuardar} onCerrar={jest.fn()} />,
-  );
+  await renderizar(onGuardar);
   await fireEvent.press(screen.getByRole('radio', { name: 'Ingreso' }));
   expect(screen.getByText('¿Cuánto recibiste?')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Efectivo' })).toBeNull();
   await escribir('7');
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar ingreso' }));
 
-  expect(onGuardar).toHaveBeenCalledWith(
-    expect.objectContaining({ tipo: 'INGRESO', categoriaId: 'bono', medioPago: null }),
-  );
+  expect(onGuardar).toHaveBeenCalledWith({
+    clase: 'movimiento',
+    datos: expect.objectContaining({ tipo: 'INGRESO', categoriaId: 'bono', medioPago: null }),
+  });
 });
 
 test('muestra el error sin perder el monto', async () => {
   const onGuardar = jest.fn(() => {
     throw new ErrorDominio('CUENTA_INVALIDA', 'La cuenta está archivada');
   });
-  await render(
-    <FormularioRegistro opciones={opciones} onGuardar={onGuardar} onCerrar={jest.fn()} />,
-  );
+  await renderizar(onGuardar);
   await escribir('9');
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar gasto' }));
   expect(screen.getByText('La cuenta está archivada')).toBeTruthy();
   expect(screen.getByText('$ 9')).toBeTruthy();
+});
+
+test('un pago de deuda rellena la cuota y lleva cuenta y medio', async () => {
+  const onGuardar = jest.fn();
+  await renderizar(onGuardar);
+  await fireEvent.press(screen.getByRole('radio', { name: 'Pago' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Préstamo moto' }));
+  expect(screen.getByText('$ 610.000')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Efectivo' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Registrar pago' }));
+
+  expect(onGuardar).toHaveBeenCalledWith({
+    clase: 'pago',
+    datos: {
+      deudaId: 'moto',
+      monto: 610000,
+      cuentaId: 'cuenta-quincena',
+      medioPago: 'DEBITO',
+      fecha: '2026-11-22',
+    },
+  });
+});
+
+test('abre listo para pagar una deuda', async () => {
+  const onGuardar = jest.fn();
+  await renderizar(onGuardar, { pagarDeudaId: 'moto' });
+  expect(screen.getByRole('radio', { name: 'Pago', checked: true })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Registrar pago' }));
+  expect(onGuardar).toHaveBeenCalledWith(
+    expect.objectContaining({ clase: 'pago', datos: expect.objectContaining({ monto: 610000 }) }),
+  );
+});
+
+test('un gasto con tarjeta de crédito es una compra y no lleva medio de pago', async () => {
+  const onGuardar = jest.fn();
+  await renderizar(onGuardar, { tarjetaId: 'visa' });
+  expect(screen.getByRole('button', { name: 'Visa (crédito)' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Efectivo' })).toBeNull();
+  await escribir('389');
+  await fireEvent.press(screen.getByRole('button', { name: '0' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar en tarjeta' }));
+  expect(onGuardar).toHaveBeenCalledWith({
+    clase: 'compra',
+    datos: { deudaId: 'visa', monto: 3890, categoriaId: 'comida', fecha: '2026-11-22' },
+  });
 });

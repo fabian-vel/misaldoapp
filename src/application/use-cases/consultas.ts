@@ -27,6 +27,10 @@ export type OpcionesRegistro = {
   readonly cuentas: readonly { id: string; nombre: string }[];
   readonly categorias: Readonly<Record<TipoCategoria, readonly Categoria[]>>;
   readonly masUsada: Readonly<Record<TipoCategoria, string | null>>;
+  /** Deudas activas, para la pestaña Pago. */
+  readonly deudas: readonly { id: string; nombre: string; cuota: Dinero | null }[];
+  /** Tarjetas de crédito activas, que sirven como cuenta de un gasto. */
+  readonly tarjetas: readonly { id: string; nombre: string }[];
 };
 
 export type MovimientoReciente = {
@@ -109,7 +113,17 @@ export function crearConsultas(dependencias: Dependencias) {
           .listar()
           .sort((a, b) => Number(b.tipo === 'QUINCENA') - Number(a.tipo === 'QUINCENA'))
           .map(({ id, nombre }) => ({ id, nombre }));
-        return { hoy: reloj.hoy(), cuentas, categorias, masUsada };
+        const activas = r.deudas.listar().filter((d) => d.estado === 'ACTIVA');
+        return {
+          hoy: reloj.hoy(),
+          cuentas,
+          categorias,
+          masUsada,
+          deudas: activas.map(({ id, nombre, cuota }) => ({ id, nombre, cuota })),
+          tarjetas: activas
+            .filter((d) => d.tipo === 'TARJETA_CREDITO')
+            .map(({ id, nombre }) => ({ id, nombre })),
+        };
       }),
 
     /** Todas las cuentas activas con su saldo a hoy; la bolsa va primero. */
@@ -157,6 +171,7 @@ export function crearConsultas(dependencias: Dependencias) {
         const nombres = new Map(r.cuentas.listar().map((c) => [c.id, c.nombre]));
         const recientes = r.movimientos.listarRecientes(5).map((m): MovimientoReciente => {
           const categoria = m.categoriaId ? r.categorias.obtener(m.categoriaId) : null;
+          const deuda = m.deudaId ? r.deudas.obtener(m.deudaId)?.nombre : undefined;
           const destino = m.cuentaDestinoId ? nombres.get(m.cuentaDestinoId) : undefined;
           return {
             id: m.id,
@@ -164,9 +179,16 @@ export function crearConsultas(dependencias: Dependencias) {
             titulo:
               m.tipo === 'TRANSFERENCIA'
                 ? `A ${destino ?? 'otra cuenta'}`
-                : (categoria?.nombre ?? 'Movimiento'),
-            cuenta: (m.cuentaId && nombres.get(m.cuentaId)) || 'Tarjeta',
-            icono: m.tipo === 'TRANSFERENCIA' ? 'arrow-left-right' : (categoria?.icono ?? ''),
+                : m.tipo === 'PAGO_DEUDA'
+                  ? `Pago ${deuda ?? 'deuda'}`
+                  : (categoria?.nombre ?? 'Movimiento'),
+            cuenta: (m.cuentaId && nombres.get(m.cuentaId)) || deuda || 'Tarjeta',
+            icono:
+              m.tipo === 'TRANSFERENCIA'
+                ? 'arrow-left-right'
+                : m.tipo === 'PAGO_DEUDA'
+                  ? 'credit-card'
+                  : (categoria?.icono ?? ''),
             fecha: m.fecha,
             monto: m.monto,
           };
