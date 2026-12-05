@@ -23,6 +23,7 @@ export type MovimientoSaldo = {
   readonly fecha: Fecha;
   readonly cuentaId: string | null;
   readonly cuentaDestinoId?: string | null;
+  readonly deudaId?: string | null;
 };
 
 export type Movimiento = MovimientoSaldo & {
