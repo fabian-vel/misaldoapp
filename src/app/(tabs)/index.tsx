@@ -17,6 +17,7 @@ export default function InicioScreen() {
         onConfirmar={() => router.push('/confirmar-sueldo')}
         onVerCuentas={() => router.push('/cuentas')}
         onConfigurarSueldo={() => router.push('/sueldo')}
+        onVerGastos={() => router.push('/gastos')}
       />
     </Screen>
   );

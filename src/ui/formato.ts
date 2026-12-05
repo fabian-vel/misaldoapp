@@ -30,3 +30,24 @@ export function formatearRango(inicio: Fecha, fin: Fecha): string {
   const desde = mismoMes ? String(descomponerFecha(inicio).dia) : formatearFechaCorta(inicio);
   return `${desde} – ${formatearFechaCorta(fin)}`;
 }
+
+const MESES_LARGOS = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+];
+
+/** `2026-11-15` → `Noviembre 2026`. */
+export function formatearMes(fecha: Fecha): string {
+  const { anio, mes } = descomponerFecha(fecha);
+  return `${MESES_LARGOS[mes - 1]} ${anio}`;
+}

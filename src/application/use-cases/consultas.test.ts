@@ -128,3 +128,42 @@ describe('obtenerInicio', () => {
     ]);
   });
 });
+
+describe('obtenerGastosDelMes', () => {
+  test('agrupa los gastos del mes actual con nombre e ícono', () => {
+    movimientos.registrarMovimiento({
+      tipo: 'GASTO',
+      monto: 1000,
+      categoriaId: 'cat-gasto-comida',
+    });
+    movimientos.registrarMovimiento({
+      tipo: 'GASTO',
+      monto: 5000,
+      categoriaId: 'cat-gasto-mercado',
+    });
+    movimientos.registrarMovimiento({
+      tipo: 'GASTO',
+      monto: 2000,
+      categoriaId: 'cat-gasto-comida',
+    });
+
+    const gastos = consultas.obtenerGastosDelMes();
+    expect(gastos).toMatchObject({
+      desde: '2026-11-01',
+      hasta: '2026-11-30',
+      total: 8000,
+      anterior: '2026-10-31',
+      siguiente: null,
+    });
+    expect(gastos.categorias.map((c) => [c.nombre, c.total])).toEqual([
+      ['Mercado', 5000],
+      ['Comida', 3000],
+    ]);
+  });
+
+  test('un mes anterior sin gastos queda vacío y deja volver al actual', () => {
+    const gastos = consultas.obtenerGastosDelMes(crearFecha('2026-10-31'));
+    expect(gastos).toMatchObject({ desde: '2026-10-01', total: 0, siguiente: '2026-11-01' });
+    expect(gastos.categorias).toEqual([]);
+  });
+});

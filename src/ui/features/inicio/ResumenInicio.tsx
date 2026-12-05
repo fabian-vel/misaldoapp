@@ -43,9 +43,16 @@ type Props = {
   onConfirmar: () => void;
   onVerCuentas: () => void;
   onConfigurarSueldo: () => void;
+  onVerGastos: () => void;
 };
 
-export function ResumenInicio({ datos, onConfirmar, onVerCuentas, onConfigurarSueldo }: Props) {
+export function ResumenInicio({
+  datos,
+  onConfirmar,
+  onVerCuentas,
+  onConfigurarSueldo,
+  onVerGastos,
+}: Props) {
   const { resumen, hoy } = datos;
   const { entro, salio, progreso } = totalesQuincena(resumen);
   const porConfirmar = datos.sueldoPorConfirmar;
@@ -143,7 +150,12 @@ export function ResumenInicio({ datos, onConfirmar, onVerCuentas, onConfigurarSu
       ) : null}
 
       <View className="gap-1.5">
-        <Titulo>Movimientos recientes</Titulo>
+        <View className="flex-row items-center justify-between">
+          <Titulo>Movimientos recientes</Titulo>
+          <Pressable accessibilityRole="button" hitSlop={10} onPress={onVerGastos}>
+            <Text className="font-body text-[13px] text-text-muted">Por categoría</Text>
+          </Pressable>
+        </View>
         {datos.recientes.length === 0 ? (
           <EmptyState
             titulo="Aún no hay movimientos"

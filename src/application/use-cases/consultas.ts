@@ -6,10 +6,17 @@ import {
 import type { TipoCuenta } from '../../domain/entities/cuenta';
 import type { TipoMovimiento } from '../../domain/entities/movimiento';
 import type { Repositorios } from '../../domain/ports/repositorios';
+import { gastosPorCategoria } from '../../domain/services/gastos-por-categoria';
 import type { ResumenQuincena } from '../../domain/services/resumen-quincena';
 import { saldoCuenta } from '../../domain/services/saldos';
 import { crearDinero, type Dinero } from '../../domain/value-objects/dinero';
-import { diferenciaDias, sumarDias, type Fecha } from '../../domain/value-objects/fecha';
+import {
+  crearFecha,
+  diferenciaDias,
+  sumarDias,
+  ultimoDiaDelMes,
+  type Fecha,
+} from '../../domain/value-objects/fecha';
 import type { Periodo } from '../../domain/value-objects/periodo';
 import type { Dependencias } from './dependencias';
 import { crearCasosQuincena } from './quincena';
@@ -41,6 +48,17 @@ export type MovimientoReciente = {
   readonly icono: string;
   readonly fecha: Fecha;
   readonly monto: Dinero;
+};
+
+export type DatosGastos = {
+  /** Primer y último día del mes. */
+  readonly desde: Fecha;
+  readonly hasta: Fecha;
+  readonly total: Dinero;
+  readonly categorias: readonly { id: string; nombre: string; icono: string; total: Dinero }[];
+  /** Un día del mes anterior y del siguiente; `null` si el siguiente aún no empieza. */
+  readonly anterior: Fecha;
+  readonly siguiente: Fecha | null;
 };
 
 type PagoProgramado = { id: string; nombre: string; fecha: Fecha; monto: Dinero };
@@ -88,6 +106,32 @@ export function crearConsultas(dependencias: Dependencias) {
   };
 
   return {
+    /** Gastos del mes de `referencia` (por defecto, el actual) agrupados por categoría. */
+    obtenerGastosDelMes: (referencia?: Fecha): DatosGastos =>
+      unidad.ejecutar((r) => {
+        const hoy = reloj.hoy();
+        const desde = crearFecha(`${(referencia ?? hoy).slice(0, 7)}-01`);
+        const hasta = ultimoDiaDelMes(desde);
+        const grupos = gastosPorCategoria(r.movimientos.listar(), desde, hasta);
+        const siguiente = sumarDias(hasta, 1);
+        return {
+          desde,
+          hasta,
+          total: crearDinero(grupos.reduce((suma, g) => suma + g.total, 0)),
+          categorias: grupos.map((g) => {
+            const categoria = g.categoriaId ? r.categorias.obtener(g.categoriaId) : null;
+            return {
+              id: g.categoriaId ?? 'sin-categoria',
+              nombre: categoria?.nombre ?? 'Sin categoría',
+              icono: categoria?.icono ?? 'circle',
+              total: g.total,
+            };
+          }),
+          anterior: sumarDias(desde, -1),
+          siguiente: siguiente > hoy ? null : siguiente,
+        };
+      }),
+
     obtenerOpcionesRegistro: (): OpcionesRegistro =>
       unidad.ejecutar((r) => {
         const usos = new Map<string, number>();

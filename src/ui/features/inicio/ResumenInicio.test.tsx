@@ -71,6 +71,7 @@ test('muestra disponible, días para el sueldo y estado vacío', async () => {
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
       onConfigurarSueldo={jest.fn()}
+      onVerGastos={jest.fn()}
       datos={datos()}
     />,
   );
@@ -90,6 +91,7 @@ test('pide configurar el sueldo si no existe', async () => {
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
       onConfigurarSueldo={onConfigurarSueldo}
+      onVerGastos={jest.fn()}
       datos={datos({ sueldoConfigurado: false })}
     />,
   );
@@ -104,6 +106,7 @@ test('avisa si el sueldo está atrasado', async () => {
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
       onConfigurarSueldo={jest.fn()}
+      onVerGastos={jest.fn()}
       datos={datos({ diasParaSueldo: -2 })}
     />,
   );
@@ -116,6 +119,7 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
       onConfigurarSueldo={jest.fn()}
+      onVerGastos={jest.fn()}
       datos={datos({
         cuentas: [{ id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', saldo: d(320000) }],
         proximosPagos: [
@@ -150,6 +154,7 @@ test('ofrece confirmar la quincena cuando ya llegó', async () => {
       onConfirmar={onConfirmar}
       onVerCuentas={jest.fn()}
       onConfigurarSueldo={jest.fn()}
+      onVerGastos={jest.fn()}
       datos={datos({
         sueldoPorConfirmar: { fecha: crearFecha('2026-11-30'), monto: crearMonto(3200000) },
       })}
