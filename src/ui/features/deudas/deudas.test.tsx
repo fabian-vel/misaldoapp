@@ -1,0 +1,192 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import type { DeudaResumida, DetalleDeuda } from '@/application/use-cases/deudas';
+import { crearDinero, crearMonto } from '@/domain/value-objects/dinero';
+import { crearFecha } from '@/domain/value-objects/fecha';
+
+import { DetalleDeudaVista } from './DetalleDeudaVista';
+import { FormularioDeuda } from './FormularioDeuda';
+import { ListaDeudas } from './ListaDeudas';
+
+const hoy = crearFecha('2026-11-22');
+const resumida = (id: string, cambios: Partial<DeudaResumida> = {}): DeudaResumida => ({
+  id,
+  nombre: `Deuda ${id}`,
+  acreedor: null,
+  tipo: 'PRESTAMO',
+  estado: 'ACTIVA',
+  saldo: crearDinero(8630000),
+  montoInicial: crearDinero(15000000),
+  cuota: crearMonto(610000),
+  progreso: 0.42,
+  cuotasRestantes: 15,
+  proximoPago: null,
+  ...cambios,
+});
+
+describe('ListaDeudas', () => {
+  test('muestra el total, resalta el pago más próximo y abre cada deuda', async () => {
+    const onAbrir = jest.fn();
+    await render(
+      <ListaDeudas
+        hoy={hoy}
+        totalDebe={crearDinero(11980000)}
+        totalPagado={crearDinero(9420000)}
+        progreso={0.44}
+        deudas={[
+          resumida('moto', {
+            proximoPago: {
+              ocurrenciaId: 'o1',
+              fecha: crearFecha('2026-12-05'),
+              monto: crearMonto(610000),
+            },
+          }),
+          resumida('visa', {
+            nombre: 'Tarjeta Visa',
+            proximoPago: {
+              ocurrenciaId: 'o2',
+              fecha: crearFecha('2026-11-23'),
+              monto: crearMonto(420000),
+            },
+          }),
+        ]}
+        onAbrir={onAbrir}
+        onAgregar={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('$ 11.980.000')).toBeTruthy();
+    expect(screen.getByText('44%')).toBeTruthy();
+    expect(screen.getByText('Cuota $ 610.000 · Mañana')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Tarjeta Visa, saldo $ 8.630.000' }));
+    expect(onAbrir).toHaveBeenCalledWith('visa');
+  });
+
+  test('sin deudas invita a agregar la primera', async () => {
+    const onAgregar = jest.fn();
+    await render(
+      <ListaDeudas
+        hoy={hoy}
+        totalDebe={crearDinero(0)}
+        totalPagado={crearDinero(0)}
+        progreso={0}
+        deudas={[]}
+        onAbrir={jest.fn()}
+        onAgregar={onAgregar}
+      />,
+    );
+    expect(screen.getByText('Sin deudas registradas')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Agregar deuda' }));
+    expect(onAgregar).toHaveBeenCalled();
+  });
+});
+
+describe('FormularioDeuda', () => {
+  test('un préstamo calcula el saldo con cuota × cuotas y programa el día', async () => {
+    const onCrear = jest.fn();
+    await render(<FormularioDeuda onCrear={onCrear} />);
+    await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Préstamo moto');
+    await fireEvent.changeText(screen.getByLabelText('Cuota mensual'), '610000');
+    await fireEvent.changeText(screen.getByLabelText('Cuotas que faltan'), '15');
+    expect(screen.getByText('$ 9.150.000')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Día de pago'), '5');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar deuda' }));
+    expect(onCrear).toHaveBeenCalledWith({
+      nombre: 'Préstamo moto',
+      acreedor: null,
+      tipo: 'PRESTAMO',
+      saldoActual: 9150000,
+      montoInicial: null,
+      cuota: 610000,
+      diaPago: 5,
+    });
+  });
+
+  test('una tarjeta usa el saldo actual y puede pagar a fin de mes', async () => {
+    const onCrear = jest.fn();
+    await render(<FormularioDeuda onCrear={onCrear} />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Tarjeta' }));
+    await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Visa');
+    await fireEvent.changeText(screen.getByLabelText('Saldo actual'), '2150000');
+    await fireEvent.changeText(screen.getByLabelText('Cuota mensual (opcional)'), '420000');
+    await fireEvent.press(screen.getByRole('button', { name: 'Fin de mes' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar deuda' }));
+    expect(onCrear).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipo: 'TARJETA_CREDITO',
+        saldoActual: 2150000,
+        cuota: 420000,
+        diaPago: 'ULTIMO',
+      }),
+    );
+  });
+
+  test('no deja guardar sin nombre', async () => {
+    await render(<FormularioDeuda onCrear={jest.fn()} />);
+    expect(screen.getByRole('button', { name: 'Guardar deuda' })).toBeDisabled();
+  });
+});
+
+describe('DetalleDeudaVista', () => {
+  const detalle: DetalleDeuda = {
+    ...resumida('moto', {
+      nombre: 'Préstamo moto',
+      proximoPago: {
+        ocurrenciaId: 'o',
+        fecha: crearFecha('2026-12-05'),
+        monto: crearMonto(610000),
+      },
+    }),
+    recordatorio: { activo: true, diasAntes: 1, hora: '08:00' },
+    historial: [
+      {
+        id: 'p1',
+        tipo: 'PAGO_DEUDA',
+        fecha: crearFecha('2026-11-05'),
+        monto: crearMonto(610000),
+        saldoDespues: crearDinero(8630000),
+        cuenta: 'Quincena',
+        medioPago: 'DEBITO',
+        nota: null,
+      },
+    ],
+  };
+  const callbacks = () => ({
+    onRecordatorio: jest.fn(),
+    onAjustar: jest.fn(),
+    onDeshacer: jest.fn(),
+    onPagar: jest.fn(),
+    onComprar: jest.fn(),
+  });
+
+  test('muestra saldo, cuotas e historial y responde a las acciones', async () => {
+    const c = callbacks();
+    await render(<DetalleDeudaVista detalle={detalle} hoy={hoy} {...c} />);
+    expect(screen.getByText('42% pagado')).toBeTruthy();
+    expect(screen.getByText('15')).toBeTruthy();
+    expect(screen.getByText('Saldo $ 8.630.000 · Quincena · Débito')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Registrar compra' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: '3 días antes' }));
+    expect(c.onRecordatorio).toHaveBeenLastCalledWith({ activo: true, diasAntes: 3 });
+    await fireEvent.press(screen.getByRole('switch', { name: 'Activar recordatorio' }));
+    expect(c.onRecordatorio).toHaveBeenLastCalledWith({ activo: false, diasAntes: 1 });
+
+    await fireEvent.press(screen.getByRole('button', { name: /Pago · 5 nov/ }));
+    expect(c.onDeshacer).toHaveBeenCalledWith(detalle.historial[0]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Registrar pago' }));
+    expect(c.onPagar).toHaveBeenCalled();
+  });
+
+  test('ajusta el saldo y una tarjeta permite registrar compras', async () => {
+    const c = callbacks();
+    await render(
+      <DetalleDeudaVista detalle={{ ...detalle, tipo: 'TARJETA_CREDITO' }} hoy={hoy} {...c} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: /Ajustar saldo/ }));
+    await fireEvent.changeText(screen.getByLabelText('Saldo según el extracto'), '8500000');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar ajuste' }));
+    expect(c.onAjustar).toHaveBeenCalledWith(8500000);
+    await fireEvent.press(screen.getByRole('button', { name: 'Registrar compra' }));
+    expect(c.onComprar).toHaveBeenCalled();
+  });
+});
