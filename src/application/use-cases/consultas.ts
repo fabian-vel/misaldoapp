@@ -63,7 +63,8 @@ export type DatosQuincena = {
   readonly periodo: Periodo;
   readonly resumen: ResumenQuincena;
   readonly cortes: readonly { id: string; inicio: Fecha; fin: Fecha }[];
-  readonly calendario: readonly (PagoProgramado & { esSueldo: boolean })[];
+  /** Pendientes de la quincena (y vencidas) más las ya pagadas en ella. */
+  readonly calendario: readonly (PagoProgramado & { esSueldo: boolean; pagada: boolean })[];
   readonly sueldoConfirmable: boolean;
   readonly ultimoSueldo: { ocurrenciaId: string; fechaReal: Fecha } | null;
 };
@@ -218,7 +219,7 @@ export function crearConsultas(dependencias: Dependencias) {
         // Si el sueldo se retrasó, la quincena llega hasta hoy.
         const finReal = sumarDias(periodo.fin, 1);
         const limite = finReal > periodo.proximoPago ? finReal : periodo.proximoPago;
-        const calendario = pendientesConNombre(r)
+        const pendientes = pendientesConNombre(r)
           .filter((p) => p.fecha < limite || (p.regla.esSueldo && p.fecha === limite))
           .map(({ id, nombre, fecha, monto, regla }) => ({
             id,
@@ -226,7 +227,28 @@ export function crearConsultas(dependencias: Dependencias) {
             fecha,
             monto,
             esSueldo: regla.esSueldo,
+            pagada: false,
           }));
+        const pagadas = r.ocurrencias
+          .listarEnRango(periodo.inicio, sumarDias(limite, -1))
+          .flatMap((o) => {
+            const regla = o.estado === 'PAGADA' ? r.reglas.obtener(o.reglaId) : null;
+            return regla && !regla.esSueldo
+              ? [
+                  {
+                    id: o.id,
+                    nombre: regla.nombre,
+                    fecha: o.fecha,
+                    monto: o.monto,
+                    esSueldo: false,
+                    pagada: true,
+                  },
+                ]
+              : [];
+          });
+        const calendario = [...pendientes, ...pagadas].sort((a, b) =>
+          a.fecha.localeCompare(b.fecha),
+        );
         return {
           hoy: reloj.hoy(),
           periodo,

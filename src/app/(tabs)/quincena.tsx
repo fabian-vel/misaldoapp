@@ -45,6 +45,19 @@ export default function QuincenaScreen() {
     );
   };
 
+  const ejecutar = (accion: () => unknown) => {
+    try {
+      accion();
+      recargar();
+    } catch (error) {
+      if (!(error instanceof ErrorDominio)) console.error(error);
+      Alert.alert(
+        'No se pudo guardar',
+        error instanceof ErrorDominio ? error.message : 'Intenta de nuevo.',
+      );
+    }
+  };
+
   return (
     <Screen titulo="Quincena">
       <VistaQuincena
@@ -55,6 +68,8 @@ export default function QuincenaScreen() {
         onPasarSobrante={() => router.push('/transferir')}
         onConfirmar={() => router.push('/confirmar-sueldo')}
         onDeshacer={deshacer}
+        onMarcar={(id) => ejecutar(() => casos().pagosProgramados.marcarOcurrenciaPagada(id))}
+        onDesmarcar={(id) => ejecutar(() => casos().pagosProgramados.desmarcarOcurrencia(id))}
       />
     </Screen>
   );

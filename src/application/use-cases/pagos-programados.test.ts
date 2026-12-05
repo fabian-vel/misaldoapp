@@ -1,0 +1,129 @@
+/** @jest-environment node */
+import { saldoCuenta } from '../../domain/services/saldos';
+import { crearConsultas } from './consultas';
+import { crearDeudasEnEntorno } from './deudas-prueba';
+import { codigoDe } from './entorno-prueba';
+import { crearCasosPagosProgramados } from './pagos-programados';
+import { crearCasosQuincena } from './quincena';
+
+let p: ReturnType<typeof crearDeudasEnEntorno>;
+let pagos: ReturnType<typeof crearCasosPagosProgramados>;
+let consultas: ReturnType<typeof crearConsultas>;
+
+beforeEach(() => {
+  p = crearDeudasEnEntorno('2026-11-22');
+  pagos = crearCasosPagosProgramados(p.entorno.dependencias);
+  consultas = crearConsultas(p.entorno.dependencias);
+});
+afterEach(() => p.entorno.cerrar());
+
+const disponible = () =>
+  saldoCuenta(p.entorno.repos.cuentas.obtenerBolsa(), p.entorno.repos.movimientos.listar());
+const netflix = () =>
+  pagos.crearPagoProgramado({
+    nombre: 'Netflix',
+    monto: 38900,
+    dia: 25,
+    categoriaId: 'cat-gasto-servicios',
+  });
+const pendienteDe = (reglaId: string) => {
+  const o = p.entorno.repos.ocurrencias.listarPendientes().find((x) => x.reglaId === reglaId);
+  if (!o) throw new Error('sin pendiente');
+  return o;
+};
+
+test('crea el pago mensual, lo lista y aparece en el calendario y en "te quedaría"', () => {
+  const regla = netflix();
+  expect(pagos.listarPagosProgramados()).toEqual([
+    { id: regla.id, nombre: 'Netflix', monto: 38900, dia: 25, categoria: 'Servicios' },
+  ]);
+  const quincena = consultas.obtenerQuincena();
+  expect(quincena.calendario.map((c) => [c.nombre, c.fecha, c.pagada])).toEqual([
+    ['Netflix', '2026-11-25', false],
+  ]);
+  expect(quincena.resumen.pendientes).toBe(38900);
+});
+
+test('marcarlo pagado registra el gasto y lo tacha; desmarcarlo lo deshace', () => {
+  const regla = netflix();
+  const ocurrencia = pendienteDe(regla.id);
+
+  const gasto = pagos.marcarOcurrenciaPagada(ocurrencia.id);
+  expect(gasto).toMatchObject({ tipo: 'GASTO', monto: 38900, categoriaId: 'cat-gasto-servicios' });
+  expect(disponible()).toBe(-38900);
+  let quincena = consultas.obtenerQuincena();
+  expect(quincena.calendario.map((c) => c.pagada)).toEqual([true]);
+  expect(quincena.resumen.pendientes).toBe(0);
+
+  pagos.desmarcarOcurrencia(ocurrencia.id);
+  expect(disponible()).toBe(0);
+  quincena = consultas.obtenerQuincena();
+  expect(quincena.calendario.map((c) => c.pagada)).toEqual([false]);
+  expect(p.entorno.repos.movimientos.listar()).toHaveLength(0);
+});
+
+test('marcar la cuota de una deuda baja la deuda y la quincena', () => {
+  const deuda = p.deudas.crearDeuda({
+    nombre: 'Visa',
+    tipo: 'TARJETA_CREDITO',
+    saldoActual: 2150000,
+    cuota: 420000,
+    diaPago: 23,
+  });
+  const cuota = pendienteDe(deuda.reglaId ?? '');
+  pagos.marcarOcurrenciaPagada(cuota.id);
+  expect(p.deudas.obtenerDetalleDeuda(deuda.id).saldo).toBe(1730000);
+  expect(disponible()).toBe(-420000);
+
+  pagos.desmarcarOcurrencia(cuota.id);
+  expect(p.deudas.obtenerDetalleDeuda(deuda.id).saldo).toBe(2150000);
+  expect(disponible()).toBe(0);
+});
+
+test('desactivarlo quita las pendientes pero conserva lo pagado', () => {
+  const regla = netflix();
+  pagos.marcarOcurrenciaPagada(pendienteDe(regla.id).id);
+  pagos.desactivarPagoProgramado(regla.id);
+  expect(pagos.listarPagosProgramados()).toEqual([]);
+  expect(p.entorno.repos.ocurrencias.listarPendientes()).toEqual([]);
+  expect(disponible()).toBe(-38900);
+});
+
+test('rechaza datos inválidos y no deja marcar el sueldo', () => {
+  expect(
+    codigoDe(() =>
+      pagos.crearPagoProgramado({ nombre: ' ', monto: 1, dia: 5, categoriaId: 'cat-gasto-ocio' }),
+    ),
+  ).toBe('REGLA_INVALIDA');
+  expect(
+    codigoDe(() =>
+      pagos.crearPagoProgramado({ nombre: 'X', monto: 1, dia: 0, categoriaId: 'cat-gasto-ocio' }),
+    ),
+  ).toBe('REGLA_INVALIDA');
+  expect(
+    codigoDe(() =>
+      pagos.crearPagoProgramado({ nombre: 'X', monto: 0, dia: 5, categoriaId: 'cat-gasto-ocio' }),
+    ),
+  ).toBe('MONTO_INVALIDO');
+  expect(
+    codigoDe(() =>
+      pagos.crearPagoProgramado({ nombre: 'X', monto: 1, dia: 5, categoriaId: 'cat-ingreso-bono' }),
+    ),
+  ).toBe('CATEGORIA_INVALIDA');
+
+  crearCasosQuincena(p.entorno.dependencias).configurarSueldo({
+    montoQuincena: 1000,
+    montoFinDeMes: 1000,
+  });
+  const sueldo = p.entorno.repos.ocurrencias.listarPendientes()[0];
+  expect(codigoDe(() => pagos.marcarOcurrenciaPagada(sueldo.id))).toBe('OCURRENCIA_INVALIDA');
+  expect(codigoDe(() => pagos.desmarcarOcurrencia('x'))).toBe('OCURRENCIA_NO_ENCONTRADA');
+});
+
+test('no se puede marcar dos veces', () => {
+  const regla = netflix();
+  const ocurrencia = pendienteDe(regla.id);
+  pagos.marcarOcurrenciaPagada(ocurrencia.id);
+  expect(codigoDe(() => pagos.marcarOcurrenciaPagada(ocurrencia.id))).toBe('OCURRENCIA_INVALIDA');
+  expect(p.entorno.repos.movimientos.listar()).toHaveLength(1);
+});

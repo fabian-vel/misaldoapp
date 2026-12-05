@@ -129,6 +129,7 @@ describe('VistaQuincena', () => {
         fecha: f('2026-11-25'),
         monto: crearMonto(38900),
         esSueldo: false,
+        pagada: false,
       },
       {
         id: 's',
@@ -136,6 +137,7 @@ describe('VistaQuincena', () => {
         fecha: f('2026-11-30'),
         monto: crearMonto(3200000),
         esSueldo: true,
+        pagada: false,
       },
     ],
     sueldoConfirmable: false,
@@ -145,6 +147,7 @@ describe('VistaQuincena', () => {
   test('muestra lo que te quedaría, el calendario y permite deshacer', async () => {
     const onDeshacer = jest.fn();
     const onPasarSobrante = jest.fn();
+    const onMarcar = jest.fn();
     await render(
       <VistaQuincena
         datos={datos}
@@ -154,8 +157,13 @@ describe('VistaQuincena', () => {
         onPasarSobrante={onPasarSobrante}
         onConfirmar={jest.fn()}
         onDeshacer={onDeshacer}
+        onMarcar={onMarcar}
+        onDesmarcar={jest.fn()}
       />,
     );
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Marcar Netflix como pagado' }));
+    expect(onMarcar).toHaveBeenCalledWith('p1');
+    expect(screen.queryByRole('checkbox', { name: /Sueldo/ })).toBeNull();
     expect(screen.getByText('$ 1.286.600')).toBeTruthy();
     expect(screen.getByText('− $ 553.900')).toBeTruthy();
     expect(screen.getByText('Netflix')).toBeTruthy();
@@ -179,6 +187,8 @@ describe('VistaQuincena', () => {
         onPasarSobrante={jest.fn()}
         onConfirmar={jest.fn()}
         onDeshacer={jest.fn()}
+        onMarcar={jest.fn()}
+        onDesmarcar={jest.fn()}
       />,
     );
     await fireEvent.press(screen.getByRole('button', { name: '31 oct – 14 nov' }));
@@ -193,6 +203,8 @@ describe('VistaQuincena', () => {
         onPasarSobrante={jest.fn()}
         onConfirmar={jest.fn()}
         onDeshacer={jest.fn()}
+        onMarcar={jest.fn()}
+        onDesmarcar={jest.fn()}
       />,
     );
     expect(screen.getByText('Sobrante que pasó')).toBeTruthy();

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Banknote, ChevronRight, Download, Upload, Wallet } from 'lucide-react-native';
+import { Banknote, ChevronRight, Download, Repeat, Upload, Wallet } from 'lucide-react-native';
 import { Alert } from 'react-native';
 
 import { compartirTexto, elegirArchivoTexto } from '@/di/archivos';
@@ -87,6 +87,13 @@ export default function AjustesScreen() {
           Icono={Wallet}
           derecha={flecha}
           onPress={() => router.push('/cuentas')}
+        />
+        <ListRow
+          titulo="Pagos recurrentes"
+          subtitulo="Servicios y suscripciones de cada mes"
+          Icono={Repeat}
+          derecha={flecha}
+          onPress={() => router.push('/pagos-programados')}
         />
       </Card>
       <Card className="mt-4 py-1">
