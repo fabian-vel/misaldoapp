@@ -1,4 +1,5 @@
 import { crearCasosDeUso, type CasosDeUso } from '@/application/use-cases/casos-de-uso';
+import { crearAlmacenRespaldo } from '@/infrastructure/backup/respaldo-json';
 import { crearSystemClock } from '@/infrastructure/clock/system-clock';
 import { abrirBaseDatos } from '@/infrastructure/db/client';
 import { crearUnidadDeTrabajo } from '@/infrastructure/db/repositories/repositorios-drizzle';
@@ -24,6 +25,7 @@ async function construir(): Promise<Contenedor> {
     unidad: crearUnidadDeTrabajo(db),
     reloj,
     generarId: generarUuid,
+    respaldo: crearAlmacenRespaldo(db),
   });
   casos.quincena.generarOcurrencias();
   listo = { casos };

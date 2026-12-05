@@ -4,11 +4,13 @@ import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { GeneradorId } from '../../domain/ports/generador-id';
 import type { Reloj } from '../../domain/ports/reloj';
 import type { Repositorios, UnidadDeTrabajo } from '../../domain/ports/repositorios';
+import type { AlmacenRespaldo } from '../../domain/ports/respaldo';
 
 export type Dependencias = {
   readonly unidad: UnidadDeTrabajo;
   readonly reloj: Reloj;
   readonly generarId: GeneradorId;
+  readonly respaldo: AlmacenRespaldo;
 };
 
 export function cuentaActiva(r: Repositorios, id: string): Cuenta {

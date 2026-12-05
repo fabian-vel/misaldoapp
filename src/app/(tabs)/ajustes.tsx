@@ -1,7 +1,10 @@
 import { router } from 'expo-router';
-import { Banknote, ChevronRight, Wallet } from 'lucide-react-native';
+import { Banknote, ChevronRight, Download, Upload, Wallet } from 'lucide-react-native';
+import { Alert } from 'react-native';
 
+import { compartirTexto, elegirArchivoTexto } from '@/di/archivos';
 import { casos } from '@/di/contenedor';
+import { ErrorDominio } from '@/domain/errors/error-dominio';
 import { formatearDinero } from '@/domain/value-objects/dinero';
 import { Card } from '@/ui/components/Card';
 import { ListRow } from '@/ui/components/ListRow';
@@ -12,12 +15,61 @@ import { colores } from '@/ui/theme/tokens';
 const leerSueldo = () => casos().quincena.obtenerConfiguracionSueldo();
 const flecha = <ChevronRight size={18} strokeWidth={1.8} color={colores['text-dim']} />;
 
+const mostrarError = (titulo: string, error: unknown) => {
+  if (!(error instanceof ErrorDominio)) console.error(error);
+  Alert.alert(titulo, error instanceof ErrorDominio ? error.message : 'Intenta de nuevo.');
+};
+
+async function exportar() {
+  try {
+    const { nombreArchivo, contenido } = casos().respaldo.exportarBackup();
+    await compartirTexto(nombreArchivo, contenido);
+  } catch (error) {
+    mostrarError('No se pudo exportar', error);
+  }
+}
+
 export default function AjustesScreen() {
-  const [{ montoQuincena, montoFinDeMes }] = useConsulta(leerSueldo);
+  const [{ montoQuincena, montoFinDeMes }, recargar] = useConsulta(leerSueldo);
   const resumen =
     montoQuincena && montoFinDeMes
       ? `${formatearDinero(montoQuincena)} y ${formatearDinero(montoFinDeMes)}`
       : 'Sin configurar';
+
+  const importar = async () => {
+    let texto: string | null;
+    try {
+      texto = await elegirArchivoTexto();
+    } catch (error) {
+      mostrarError('No se pudo leer el archivo', error);
+      return;
+    }
+    if (texto === null) return;
+    const contenido = texto;
+    Alert.alert(
+      '¿Reemplazar todos tus datos?',
+      'Se borrarán los datos actuales de la app y se cargarán los del backup. Si quieres conservarlos, exporta un backup antes.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Reemplazar',
+          style: 'destructive',
+          onPress: () => {
+            try {
+              const r = casos().respaldo.importarBackup(contenido);
+              recargar();
+              Alert.alert(
+                'Backup restaurado',
+                `Se cargaron ${r.cuentas} cuentas, ${r.movimientos} movimientos y ${r.reglas} pagos programados.`,
+              );
+            } catch (error) {
+              mostrarError('No se pudo restaurar', error);
+            }
+          },
+        },
+      ],
+    );
+  };
 
   return (
     <Screen titulo="Ajustes">
@@ -35,6 +87,20 @@ export default function AjustesScreen() {
           Icono={Wallet}
           derecha={flecha}
           onPress={() => router.push('/cuentas')}
+        />
+      </Card>
+      <Card className="mt-4 py-1">
+        <ListRow
+          titulo="Exportar backup"
+          subtitulo="Guarda un archivo con todos tus datos"
+          Icono={Download}
+          onPress={exportar}
+        />
+        <ListRow
+          titulo="Importar backup"
+          subtitulo="Reemplaza tus datos por los del archivo"
+          Icono={Upload}
+          onPress={importar}
         />
       </Card>
     </Screen>

@@ -12,7 +12,8 @@ export type CodigoErrorDominio =
   | 'MOVIMIENTO_PROTEGIDO'
   | 'DISPONIBLE_INSUFICIENTE'
   | 'OCURRENCIA_NO_ENCONTRADA'
-  | 'OCURRENCIA_INVALIDA';
+  | 'OCURRENCIA_INVALIDA'
+  | 'RESPALDO_INVALIDO';
 
 export class ErrorDominio extends Error {
   readonly codigo: CodigoErrorDominio;

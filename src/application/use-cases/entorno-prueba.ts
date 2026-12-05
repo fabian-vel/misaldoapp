@@ -6,6 +6,7 @@ import path from 'path';
 import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { Reloj } from '../../domain/ports/reloj';
 import { crearFecha, type Fecha } from '../../domain/value-objects/fecha';
+import { crearAlmacenRespaldo } from '../../infrastructure/backup/respaldo-json';
 import {
   crearRepositorios,
   crearUnidadDeTrabajo,
@@ -13,6 +14,9 @@ import {
 import * as schema from '../../infrastructure/db/schema';
 import { aplicarSemillas } from '../../infrastructure/db/semillas';
 import type { Dependencias } from './dependencias';
+
+// Compartida entre entornos para que un backup importado no choque con IDs ya usados.
+let secuencia = 0;
 
 /** Base SQLite real en memoria con reloj controlable; solo para pruebas. */
 export function crearEntorno(fechaInicial: string) {
@@ -24,7 +28,6 @@ export function crearEntorno(fechaInicial: string) {
   });
 
   let hoy: Fecha = crearFecha(fechaInicial);
-  let secuencia = 0;
   const reloj: Reloj = { hoy: () => hoy, ahora: () => `${hoy}T12:00:00.000Z` };
   aplicarSemillas(db, reloj.ahora());
 
@@ -32,6 +35,7 @@ export function crearEntorno(fechaInicial: string) {
     unidad: crearUnidadDeTrabajo(db),
     reloj,
     generarId: () => `id-${++secuencia}`,
+    respaldo: crearAlmacenRespaldo(db),
   };
   return {
     dependencias,
