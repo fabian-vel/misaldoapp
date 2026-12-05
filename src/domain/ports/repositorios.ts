@@ -1,5 +1,6 @@
 import type { Categoria, TipoCategoria } from '../entities/categoria';
 import type { Cuenta } from '../entities/cuenta';
+import type { Deuda } from '../entities/deuda';
 import type { Movimiento } from '../entities/movimiento';
 import type { Ocurrencia } from '../entities/ocurrencia';
 import type { ReglaRecurrencia } from '../entities/regla-recurrencia';
@@ -28,6 +29,15 @@ export interface MovimientoRepositorio {
   listar(): Movimiento[];
   listarRecientes(limite: number): Movimiento[];
   listarPorOcurrencia(ocurrenciaId: string): Movimiento[];
+  /** Pagos, compras y ajustes de la deuda, del más antiguo al más nuevo. */
+  listarPorDeuda(deudaId: string): Movimiento[];
+}
+
+export interface DeudaRepositorio {
+  guardar(deuda: Deuda): void;
+  obtener(id: string): Deuda | null;
+  /** Todas, activas y saldadas, en orden de creación. */
+  listar(): Deuda[];
 }
 
 export interface ReglaRepositorio {
@@ -46,6 +56,7 @@ export interface OcurrenciaRepositorio {
   /** Fecha de la última ocurrencia generada para la regla. */
   ultimaFecha(reglaId: string): Fecha | null;
   ultimaPagadaDeReglas(reglaIds: readonly string[]): Ocurrencia | null;
+  eliminar(id: string): void;
 }
 
 export interface CorteRepositorio {
@@ -62,6 +73,7 @@ export type Repositorios = {
   readonly reglas: ReglaRepositorio;
   readonly ocurrencias: OcurrenciaRepositorio;
   readonly cortes: CorteRepositorio;
+  readonly deudas: DeudaRepositorio;
 };
 
 export interface UnidadDeTrabajo {

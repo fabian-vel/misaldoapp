@@ -11,6 +11,7 @@ import {
 
 import { TIPOS_CATEGORIA } from '../../domain/entities/categoria';
 import { TIPOS_CUENTA } from '../../domain/entities/cuenta';
+import { ESTADOS_DEUDA, TIPOS_DEUDA } from '../../domain/entities/deuda';
 import { MEDIOS_PAGO, TIPOS_MOVIMIENTO } from '../../domain/entities/movimiento';
 import { ESTADOS_OCURRENCIA } from '../../domain/entities/ocurrencia';
 import { FRECUENCIAS } from '../../domain/entities/regla-recurrencia';
@@ -124,7 +125,7 @@ export const deuda = sqliteTable('deuda', {
   id: text('id').primaryKey(),
   nombre: text('nombre').notNull(),
   acreedor: text('acreedor'),
-  tipo: text('tipo', { enum: ['PRESTAMO', 'TARJETA_CREDITO', 'OTRA'] }).notNull(),
+  tipo: text('tipo', { enum: TIPOS_DEUDA }).notNull(),
   montoInicial: integer('monto_inicial').notNull(),
   saldoAlRegistrar: integer('saldo_al_registrar').notNull(),
   cuota: integer('cuota'),
@@ -132,9 +133,7 @@ export const deuda = sqliteTable('deuda', {
   reglaId: text('regla_id').references((): AnySQLiteColumn => reglaRecurrencia.id, {
     onDelete: 'set null',
   }),
-  estado: text('estado', { enum: ['ACTIVA', 'SALDADA'] })
-    .notNull()
-    .default('ACTIVA'),
+  estado: text('estado', { enum: ESTADOS_DEUDA }).notNull().default('ACTIVA'),
   creadoEn: text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
 });

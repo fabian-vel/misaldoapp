@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { TIPOS_CATEGORIA } from '../../domain/entities/categoria';
 import { TIPOS_CUENTA } from '../../domain/entities/cuenta';
+import { ESTADOS_DEUDA, TIPOS_DEUDA } from '../../domain/entities/deuda';
 import { MEDIOS_PAGO, TIPOS_MOVIMIENTO } from '../../domain/entities/movimiento';
 import { ESTADOS_OCURRENCIA } from '../../domain/entities/ocurrencia';
 import { FRECUENCIAS } from '../../domain/entities/regla-recurrencia';
@@ -122,13 +123,13 @@ const esquema = z.object({
         id: texto,
         nombre: texto,
         acreedor: opcional,
-        tipo: z.enum(['PRESTAMO', 'TARJETA_CREDITO', 'OTRA']),
+        tipo: z.enum(TIPOS_DEUDA),
         montoInicial: entero,
         saldoAlRegistrar: entero,
         cuota: entero.nullable(),
         fechaInicio: fecha,
         reglaId: opcional,
-        estado: z.enum(['ACTIVA', 'SALDADA']),
+        estado: z.enum(ESTADOS_DEUDA),
         creadoEn: texto,
         actualizadoEn: texto,
       }),
@@ -232,6 +233,7 @@ export function crearAlmacenRespaldo(db: BaseDatos): AlmacenRespaldo {
           repos.movimientos.listar();
           repos.ocurrencias.listarPendientes();
           repos.cortes.listar();
+          repos.deudas.listar();
         });
       } catch (error) {
         if (error instanceof ErrorDominio && error.codigo === 'RESPALDO_INVALIDO') throw error;

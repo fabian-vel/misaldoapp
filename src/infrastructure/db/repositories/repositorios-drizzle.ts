@@ -7,12 +7,21 @@ import {
   categoria,
   corteQuincena,
   cuenta,
+  deuda,
   movimiento,
   ocurrencia,
   reglaRecurrencia,
 } from '../schema';
 import type { BaseDatos } from '../tipos';
-import { aCorte, aCuenta, aFilaRegla, aMovimiento, aOcurrencia, aRegla } from './mapeadores';
+import {
+  aCorte,
+  aCuenta,
+  aDeuda,
+  aFilaRegla,
+  aMovimiento,
+  aOcurrencia,
+  aRegla,
+} from './mapeadores';
 
 export function crearRepositorios(db: BaseDatos): Repositorios {
   return {
@@ -86,6 +95,26 @@ export function crearRepositorios(db: BaseDatos): Repositorios {
           .where(eq(movimiento.ocurrenciaId, ocurrenciaId))
           .all()
           .map(aMovimiento),
+      listarPorDeuda: (deudaId) =>
+        db
+          .select()
+          .from(movimiento)
+          .where(eq(movimiento.deudaId, deudaId))
+          .orderBy(asc(movimiento.fecha), asc(movimiento.creadoEn))
+          .all()
+          .map(aMovimiento),
+    },
+
+    deudas: {
+      guardar: (d) => {
+        db.insert(deuda).values(d).onConflictDoUpdate({ target: deuda.id, set: d }).run();
+      },
+      obtener: (id) => {
+        const fila = db.select().from(deuda).where(eq(deuda.id, id)).get();
+        return fila ? aDeuda(fila) : null;
+      },
+      listar: () =>
+        db.select().from(deuda).orderBy(asc(deuda.creadoEn), asc(deuda.nombre)).all().map(aDeuda),
     },
 
     reglas: {
@@ -160,6 +189,9 @@ export function crearRepositorios(db: BaseDatos): Repositorios {
           .limit(1)
           .get();
         return fila ? aOcurrencia(fila) : null;
+      },
+      eliminar: (id) => {
+        db.delete(ocurrencia).where(eq(ocurrencia.id, id)).run();
       },
     },
 

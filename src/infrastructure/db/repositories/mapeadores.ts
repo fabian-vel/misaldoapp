@@ -1,4 +1,5 @@
 import type { Cuenta } from '../../../domain/entities/cuenta';
+import type { Deuda } from '../../../domain/entities/deuda';
 import type { Movimiento } from '../../../domain/entities/movimiento';
 import type { Ocurrencia } from '../../../domain/entities/ocurrencia';
 import type { ReglaRecurrencia } from '../../../domain/entities/regla-recurrencia';
@@ -7,7 +8,14 @@ import { ErrorDominio } from '../../../domain/errors/error-dominio';
 import type { DiaMes, ReglaFechas } from '../../../domain/services/calculadora-recurrencias';
 import { crearDinero, crearMonto } from '../../../domain/value-objects/dinero';
 import { crearFecha } from '../../../domain/value-objects/fecha';
-import type { corteQuincena, cuenta, movimiento, ocurrencia, reglaRecurrencia } from '../schema';
+import type {
+  corteQuincena,
+  cuenta,
+  deuda,
+  movimiento,
+  ocurrencia,
+  reglaRecurrencia,
+} from '../schema';
 
 type FilaRegla = typeof reglaRecurrencia.$inferSelect;
 
@@ -33,6 +41,14 @@ export const aCorte = (fila: typeof corteQuincena.$inferSelect): RegistroCorte =
   fechaInicio: crearFecha(fila.fechaInicio),
   fechaFin: crearFecha(fila.fechaFin),
   pagoProgramado: crearFecha(fila.pagoProgramado),
+});
+
+export const aDeuda = (fila: typeof deuda.$inferSelect): Deuda => ({
+  ...fila,
+  montoInicial: crearDinero(fila.montoInicial),
+  saldoAlRegistrar: crearDinero(fila.saldoAlRegistrar),
+  cuota: fila.cuota === null ? null : crearMonto(fila.cuota),
+  fechaInicio: crearFecha(fila.fechaInicio),
 });
 
 const reglaDanada = (id: string) =>
