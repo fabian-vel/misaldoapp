@@ -7,6 +7,7 @@ import { crearCasosMovimientos } from './movimientos';
 import { crearCasosPagosProgramados } from './pagos-programados';
 import { crearCasosQuincena } from './quincena';
 import { crearCasosRespaldo } from './respaldo';
+import { crearCasosSeguridad } from './seguridad';
 
 export const crearCasosDeUso = (dependencias: Dependencias) => ({
   avisos: crearCasosAvisos(dependencias),
@@ -17,6 +18,7 @@ export const crearCasosDeUso = (dependencias: Dependencias) => ({
   pagosProgramados: crearCasosPagosProgramados(dependencias),
   quincena: crearCasosQuincena(dependencias),
   respaldo: crearCasosRespaldo(dependencias),
+  seguridad: crearCasosSeguridad(dependencias),
 });
 
 export type CasosDeUso = ReturnType<typeof crearCasosDeUso>;

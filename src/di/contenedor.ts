@@ -22,6 +22,8 @@ export function casos(): CasosDeUso {
   return listo.casos;
 }
 
+// Grupos que no tocan pagos ni fechas: no hace falta reprogramar los avisos.
+const SIN_AVISOS = new Set(['avisos', 'seguridad']);
 const SOLO_LECTURA = /^(obtener|listar|preparar|previsualizar|exportar|ultimo|planificar)/;
 
 /**
@@ -45,7 +47,7 @@ function conAvisos(casosDeUso: CasosDeUso, reprogramar: () => void): CasosDeUso 
   return Object.fromEntries(
     Object.entries(casosDeUso).map(([nombre, grupo]) => [
       nombre,
-      nombre === 'avisos' ? grupo : envolver(grupo),
+      SIN_AVISOS.has(nombre) ? grupo : envolver(grupo),
     ]),
   ) as CasosDeUso;
 }

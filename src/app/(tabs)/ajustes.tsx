@@ -1,9 +1,18 @@
 import { router } from 'expo-router';
-import { Banknote, ChevronRight, Download, Repeat, Upload, Wallet } from 'lucide-react-native';
+import {
+  Banknote,
+  ChevronRight,
+  Download,
+  Fingerprint,
+  Repeat,
+  Upload,
+  Wallet,
+} from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, ScrollView, Switch, View } from 'react-native';
 
 import { compartirTexto, elegirArchivoTexto } from '@/di/archivos';
+import { autenticar, puedeBloquear } from '@/di/biometria';
 import { activarAvisos, casos } from '@/di/contenedor';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
 import { formatearDinero } from '@/domain/value-objects/dinero';
@@ -17,6 +26,7 @@ import { colores } from '@/ui/theme/tokens';
 const leer = () => ({
   ...casos().quincena.obtenerConfiguracionSueldo(),
   hora: casos().avisos.obtenerHoraAvisos(),
+  bloqueo: casos().seguridad.obtenerBloqueo(),
 });
 const flecha = <ChevronRight size={18} strokeWidth={1.8} color={colores['text-dim']} />;
 
@@ -35,7 +45,7 @@ async function exportar() {
 }
 
 export default function AjustesScreen() {
-  const [{ montoQuincena, montoFinDeMes, hora }, recargar] = useConsulta(leer);
+  const [{ montoQuincena, montoFinDeMes, hora, bloqueo }, recargar] = useConsulta(leer);
   const [permiso, setPermiso] = useState<boolean | null>(null);
   useEffect(() => {
     void casos()
@@ -65,6 +75,20 @@ export default function AjustesScreen() {
       );
     }
   };
+  const cambiarBloqueo = async () => {
+    if (!bloqueo && !(await puedeBloquear())) {
+      Alert.alert(
+        'Sin bloqueo en el teléfono',
+        'Configura una huella, un PIN o un patrón en los ajustes de Android y vuelve a intentarlo.',
+      );
+      return;
+    }
+    // Se pide la huella para prenderlo (confirma que funciona) y para apagarlo.
+    if (!(await autenticar())) return;
+    casos().seguridad.configurarBloqueo(!bloqueo);
+    recargar();
+  };
+
   const resumen =
     montoQuincena && montoFinDeMes
       ? `${formatearDinero(montoQuincena)} y ${formatearDinero(montoFinDeMes)}`
@@ -143,6 +167,23 @@ export default function AjustesScreen() {
             subtitulo="Reemplaza tus datos por los del archivo"
             Icono={Upload}
             onPress={importar}
+          />
+        </Card>
+        <Card className="mt-4 py-1">
+          <ListRow
+            titulo="Bloqueo con huella"
+            subtitulo="Pide huella, rostro o PIN al abrir la app"
+            Icono={Fingerprint}
+            onPress={cambiarBloqueo}
+            derecha={
+              <Switch
+                accessibilityLabel="Bloqueo con huella"
+                value={bloqueo}
+                onValueChange={cambiarBloqueo}
+                trackColor={{ false: colores.border, true: colores.accent }}
+                thumbColor={colores.text}
+              />
+            }
           />
         </Card>
         <View className="mt-4">

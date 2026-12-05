@@ -11,6 +11,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { ErrorInicio } from '@/ui/components/ErrorInicio';
+import { PantallaBloqueo } from '@/ui/features/seguridad/PantallaBloqueo';
+import { useBloqueo } from '@/ui/hooks/use-bloqueo';
 import { useInicioApp } from '@/ui/hooks/use-inicio-app';
 import { colores, fuentes } from '@/ui/theme/tokens';
 
@@ -37,6 +39,7 @@ export default function RootLayout() {
   });
   const { estado, reintentar } = useInicioApp();
   const listo = (cargadas || !!error) && estado !== 'cargando';
+  const { bloqueado, desbloquear } = useBloqueo(estado === 'listo');
 
   useEffect(() => {
     if (listo) SplashScreen.hideAsync();
@@ -49,6 +52,8 @@ export default function RootLayout() {
       <StatusBar style="light" />
       {estado === 'error' ? (
         <ErrorInicio alReintentar={reintentar} />
+      ) : bloqueado ? (
+        <PantallaBloqueo onDesbloquear={desbloquear} />
       ) : (
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
