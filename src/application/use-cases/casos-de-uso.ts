@@ -1,6 +1,7 @@
 import { crearConsultas } from './consultas';
 import { crearCasosCuentas } from './cuentas';
 import type { Dependencias } from './dependencias';
+import { crearCasosDeudas } from './deudas';
 import { crearCasosMovimientos } from './movimientos';
 import { crearCasosQuincena } from './quincena';
 import { crearCasosRespaldo } from './respaldo';
@@ -8,6 +9,7 @@ import { crearCasosRespaldo } from './respaldo';
 export const crearCasosDeUso = (dependencias: Dependencias) => ({
   consultas: crearConsultas(dependencias),
   cuentas: crearCasosCuentas(dependencias),
+  deudas: crearCasosDeudas(dependencias),
   movimientos: crearCasosMovimientos(dependencias),
   quincena: crearCasosQuincena(dependencias),
   respaldo: crearCasosRespaldo(dependencias),

@@ -13,7 +13,9 @@ export type CodigoErrorDominio =
   | 'DISPONIBLE_INSUFICIENTE'
   | 'OCURRENCIA_NO_ENCONTRADA'
   | 'OCURRENCIA_INVALIDA'
-  | 'RESPALDO_INVALIDO';
+  | 'RESPALDO_INVALIDO'
+  | 'DEUDA_NO_ENCONTRADA'
+  | 'DEUDA_INVALIDA';
 
 export class ErrorDominio extends Error {
   readonly codigo: CodigoErrorDominio;
