@@ -58,7 +58,7 @@ export function ListaDeudas({
       ) : (
         <Card grande className="gap-3.5">
           <Text className="font-body text-[13px] text-text-muted">Debes en total</Text>
-          <Amount valor={totalDebe} tamano="total" />
+          <Amount valor={totalDebe} tamano="total" animado />
           <ProgressBar valor={progreso} />
           <View className="flex-row items-center justify-between">
             <Text className="font-body text-[13px] text-text-muted">

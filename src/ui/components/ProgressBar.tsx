@@ -1,4 +1,7 @@
 import { View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+
+import { useTransicion } from '@/ui/hooks/use-animacion';
 
 type Props = {
   /** Progreso de 0 a 1; los valores fuera de rango se ajustan. */
@@ -8,6 +11,8 @@ type Props = {
 
 export function ProgressBar({ valor, alto = 8 }: Props) {
   const porcentaje = Math.round(Math.min(Math.max(Number.isFinite(valor) ? valor : 0, 0), 1) * 100);
+  const ancho = useTransicion(porcentaje);
+  const relleno = useAnimatedStyle(() => ({ width: `${ancho.get()}%` }));
   return (
     <View
       accessible
@@ -15,7 +20,7 @@ export function ProgressBar({ valor, alto = 8 }: Props) {
       accessibilityValue={{ min: 0, max: 100, now: porcentaje }}
       className={`${alto === 6 ? 'h-1.5' : 'h-2'} overflow-hidden rounded-full bg-border`}
     >
-      <View className="h-full rounded-full bg-accent" style={{ width: `${porcentaje}%` }} />
+      <Animated.View className="h-full rounded-full bg-accent" style={relleno} />
     </View>
   );
 }

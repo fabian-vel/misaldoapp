@@ -82,7 +82,7 @@ export function DetalleDeudaVista({
         <View className="items-center py-1">
           <ProgressRing valor={detalle.progreso}>
             <Text className="font-body text-[12px] text-text-muted">Saldo</Text>
-            <Amount valor={detalle.saldo} tamano="destacado" />
+            <Amount valor={detalle.saldo} tamano="destacado" animado />
             <Text className="font-body-semibold text-[12px] text-accent">
               {porcentaje(detalle.progreso)} pagado
             </Text>

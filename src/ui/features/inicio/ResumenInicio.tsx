@@ -69,7 +69,7 @@ export function ResumenInicio({ datos, onConfirmar, onVerCuentas }: Props) {
       <Card grande className="gap-4">
         <View className="gap-1.5">
           <Text className="font-body text-[13px] text-text-muted">Disponible esta quincena</Text>
-          <Amount valor={resumen.disponible} tamano="hero" />
+          <Amount valor={resumen.disponible} tamano="hero" animado />
           <Text className="font-body text-[13px] text-text-muted">{lineaSueldo(datos)}</Text>
           {resumen.saldoAnterior !== 0 ? (
             <Text className="font-body text-[13px] text-text-muted">
