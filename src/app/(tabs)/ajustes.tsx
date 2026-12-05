@@ -1,18 +1,23 @@
 import { router } from 'expo-router';
 import { Banknote, ChevronRight, Download, Repeat, Upload, Wallet } from 'lucide-react-native';
-import { Alert } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, ScrollView, View } from 'react-native';
 
 import { compartirTexto, elegirArchivoTexto } from '@/di/archivos';
-import { casos } from '@/di/contenedor';
+import { activarAvisos, casos } from '@/di/contenedor';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
 import { formatearDinero } from '@/domain/value-objects/dinero';
 import { Card } from '@/ui/components/Card';
 import { ListRow } from '@/ui/components/ListRow';
 import { Screen } from '@/ui/components/Screen';
+import { AjustesAvisos } from '@/ui/features/ajustes/AjustesAvisos';
 import { useConsulta } from '@/ui/hooks/use-consulta';
 import { colores } from '@/ui/theme/tokens';
 
-const leerSueldo = () => casos().quincena.obtenerConfiguracionSueldo();
+const leer = () => ({
+  ...casos().quincena.obtenerConfiguracionSueldo(),
+  hora: casos().avisos.obtenerHoraAvisos(),
+});
 const flecha = <ChevronRight size={18} strokeWidth={1.8} color={colores['text-dim']} />;
 
 const mostrarError = (titulo: string, error: unknown) => {
@@ -30,7 +35,36 @@ async function exportar() {
 }
 
 export default function AjustesScreen() {
-  const [{ montoQuincena, montoFinDeMes }, recargar] = useConsulta(leerSueldo);
+  const [{ montoQuincena, montoFinDeMes, hora }, recargar] = useConsulta(leer);
+  const [permiso, setPermiso] = useState<boolean | null>(null);
+  useEffect(() => {
+    void casos()
+      .avisos.tienePermiso()
+      .then(setPermiso, () => setPermiso(false));
+  }, []);
+
+  const cambiarHora = (nueva: string) => {
+    try {
+      casos().avisos.configurarHoraAvisos(nueva);
+      void casos()
+        .avisos.reprogramarAvisos()
+        .catch(() => undefined);
+      recargar();
+    } catch (error) {
+      mostrarError('No se pudo cambiar la hora', error);
+    }
+  };
+
+  const activar = async () => {
+    const concedido = await activarAvisos();
+    setPermiso(concedido);
+    if (!concedido) {
+      Alert.alert(
+        'Avisos desactivados',
+        'Actívalos en los ajustes de Android: Aplicaciones → MiSaldo+ → Notificaciones.',
+      );
+    }
+  };
   const resumen =
     montoQuincena && montoFinDeMes
       ? `${formatearDinero(montoQuincena)} y ${formatearDinero(montoFinDeMes)}`
@@ -73,43 +107,48 @@ export default function AjustesScreen() {
 
   return (
     <Screen titulo="Ajustes">
-      <Card className="mt-5 py-1">
-        <ListRow
-          titulo="Sueldo y días de pago"
-          subtitulo={resumen}
-          Icono={Banknote}
-          derecha={flecha}
-          onPress={() => router.push('/sueldo')}
-        />
-        <ListRow
-          titulo="Cuentas y billeteras"
-          subtitulo="Saldos, crear cuentas y transferir"
-          Icono={Wallet}
-          derecha={flecha}
-          onPress={() => router.push('/cuentas')}
-        />
-        <ListRow
-          titulo="Pagos recurrentes"
-          subtitulo="Servicios y suscripciones de cada mes"
-          Icono={Repeat}
-          derecha={flecha}
-          onPress={() => router.push('/pagos-programados')}
-        />
-      </Card>
-      <Card className="mt-4 py-1">
-        <ListRow
-          titulo="Exportar backup"
-          subtitulo="Guarda un archivo con todos tus datos"
-          Icono={Download}
-          onPress={exportar}
-        />
-        <ListRow
-          titulo="Importar backup"
-          subtitulo="Reemplaza tus datos por los del archivo"
-          Icono={Upload}
-          onPress={importar}
-        />
-      </Card>
+      <ScrollView contentContainerClassName="pb-8" showsVerticalScrollIndicator={false}>
+        <Card className="mt-5 py-1">
+          <ListRow
+            titulo="Sueldo y días de pago"
+            subtitulo={resumen}
+            Icono={Banknote}
+            derecha={flecha}
+            onPress={() => router.push('/sueldo')}
+          />
+          <ListRow
+            titulo="Cuentas y billeteras"
+            subtitulo="Saldos, crear cuentas y transferir"
+            Icono={Wallet}
+            derecha={flecha}
+            onPress={() => router.push('/cuentas')}
+          />
+          <ListRow
+            titulo="Pagos recurrentes"
+            subtitulo="Servicios y suscripciones de cada mes"
+            Icono={Repeat}
+            derecha={flecha}
+            onPress={() => router.push('/pagos-programados')}
+          />
+        </Card>
+        <Card className="mt-4 py-1">
+          <ListRow
+            titulo="Exportar backup"
+            subtitulo="Guarda un archivo con todos tus datos"
+            Icono={Download}
+            onPress={exportar}
+          />
+          <ListRow
+            titulo="Importar backup"
+            subtitulo="Reemplaza tus datos por los del archivo"
+            Icono={Upload}
+            onPress={importar}
+          />
+        </Card>
+        <View className="mt-4">
+          <AjustesAvisos hora={hora} permiso={permiso} onHora={cambiarHora} onActivar={activar} />
+        </View>
+      </ScrollView>
     </Screen>
   );
 }

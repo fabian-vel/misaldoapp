@@ -5,7 +5,7 @@ import type {
   EntradaPagoProgramado,
   PagoProgramadoResumen,
 } from '@/application/use-cases/pagos-programados';
-import { casos } from '@/di/contenedor';
+import { activarAvisos, casos } from '@/di/contenedor';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
 import { Screen } from '@/ui/components/Screen';
 import { PagosProgramados } from '@/ui/features/ajustes/PagosProgramados';
@@ -21,6 +21,7 @@ export default function PagosProgramadosScreen() {
 
   const crear = (entrada: EntradaPagoProgramado) => {
     casos().pagosProgramados.crearPagoProgramado(entrada);
+    void activarAvisos();
     recargar();
   };
 

@@ -17,7 +17,7 @@ import {
   type Dinero,
 } from '../../domain/value-objects/dinero';
 import { crearFecha, type Fecha } from '../../domain/value-objects/fecha';
-import { categoriaDeTipo, cuentaActiva, type Dependencias } from './dependencias';
+import { categoriaDeTipo, cuentaActiva, horaAvisos, type Dependencias } from './dependencias';
 import { crearCasosQuincena } from './quincena';
 
 export type EntradaDeuda = {
@@ -207,7 +207,7 @@ export function crearCasosDeudas(dependencias: Dependencias) {
           esSueldo: false,
           recordatorioActivo: true,
           recordatorioDiasAntes: 1,
-          recordatorioHora: '08:00',
+          recordatorioHora: horaAvisos(r),
           activa: true,
           creadoEn: ahora,
           actualizadoEn: ahora,

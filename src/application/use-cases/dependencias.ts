@@ -2,6 +2,7 @@ import type { Categoria, TipoCategoria } from '../../domain/entities/categoria';
 import type { Cuenta } from '../../domain/entities/cuenta';
 import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { GeneradorId } from '../../domain/ports/generador-id';
+import type { Notificador } from '../../domain/ports/notificador';
 import type { Reloj } from '../../domain/ports/reloj';
 import type { Repositorios, UnidadDeTrabajo } from '../../domain/ports/repositorios';
 import type { AlmacenRespaldo } from '../../domain/ports/respaldo';
@@ -11,7 +12,14 @@ export type Dependencias = {
   readonly reloj: Reloj;
   readonly generarId: GeneradorId;
   readonly respaldo: AlmacenRespaldo;
+  readonly notificador: Notificador;
 };
+
+export const CLAVE_HORA_AVISOS = 'hora_avisos';
+
+/** Hora por defecto de los avisos nuevos, en hora de Bogotá. */
+export const horaAvisos = (r: Repositorios): string =>
+  r.ajustes.obtener(CLAVE_HORA_AVISOS) ?? '08:00';
 
 export function cuentaActiva(r: Repositorios, id: string): Cuenta {
   const cuenta = r.cuentas.obtener(id);

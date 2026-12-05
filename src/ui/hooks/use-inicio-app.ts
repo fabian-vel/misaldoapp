@@ -1,6 +1,8 @@
+import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
-import { iniciarAplicacion } from '@/di/contenedor';
+import { escucharToquesDeAviso, iniciarAplicacion, refrescarSiCambioElDia } from '@/di/contenedor';
 
 type EstadoInicio = 'cargando' | 'listo' | 'error';
 
@@ -23,6 +25,18 @@ export function useInicioApp() {
       activo = false;
     };
   }, [intento]);
+
+  useEffect(() => {
+    if (estado !== 'listo') return;
+    const quitarAvisos = escucharToquesDeAviso((ruta) => router.push(ruta as Href));
+    const suscripcion = AppState.addEventListener('change', (siguiente) => {
+      if (siguiente === 'active') refrescarSiCambioElDia();
+    });
+    return () => {
+      quitarAvisos();
+      suscripcion.remove();
+    };
+  }, [estado]);
 
   const reintentar = () => {
     setEstado('cargando');

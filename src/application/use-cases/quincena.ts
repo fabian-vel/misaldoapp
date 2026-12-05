@@ -18,7 +18,7 @@ import {
   siguientePagoProgramado,
   type Periodo,
 } from '../../domain/value-objects/periodo';
-import { categoriaDeTipo, type Dependencias } from './dependencias';
+import { categoriaDeTipo, horaAvisos, type Dependencias } from './dependencias';
 
 const VENTANA_DIAS = 60;
 const CATEGORIA_SUELDO = 'cat-ingreso-sueldo';
@@ -133,7 +133,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
       esSueldo: true,
       recordatorioActivo: true,
       recordatorioDiasAntes: 1,
-      recordatorioHora: '08:00',
+      recordatorioHora: horaAvisos(r),
       activa: true,
       creadoEn: ahora,
       actualizadoEn: ahora,

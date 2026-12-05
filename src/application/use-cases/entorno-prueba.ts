@@ -5,6 +5,7 @@ import path from 'path';
 
 import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { Reloj } from '../../domain/ports/reloj';
+import type { Aviso } from '../../domain/services/avisos';
 import { crearFecha, type Fecha } from '../../domain/value-objects/fecha';
 import { crearAlmacenRespaldo } from '../../infrastructure/backup/respaldo-json';
 import {
@@ -31,14 +32,27 @@ export function crearEntorno(fechaInicial: string) {
   const reloj: Reloj = { hoy: () => hoy, ahora: () => `${hoy}T12:00:00.000Z` };
   aplicarSemillas(db, reloj.ahora());
 
+  // Notificador falso: guarda lo que se programaría en el teléfono.
+  const notificador = {
+    permiso: true,
+    programados: [] as readonly Aviso[],
+    tienePermiso: async () => notificador.permiso,
+    pedirPermiso: async () => notificador.permiso,
+    reemplazarAvisos: async (avisos: readonly Aviso[]) => {
+      notificador.programados = avisos;
+    },
+  };
+
   const dependencias: Dependencias = {
     unidad: crearUnidadDeTrabajo(db),
     reloj,
     generarId: () => `id-${++secuencia}`,
     respaldo: crearAlmacenRespaldo(db),
+    notificador,
   };
   return {
     dependencias,
+    notificador,
     repos: crearRepositorios(db),
     irA: (fecha: string) => {
       hoy = crearFecha(fecha);

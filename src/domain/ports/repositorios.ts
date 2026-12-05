@@ -74,7 +74,14 @@ export type Repositorios = {
   readonly ocurrencias: OcurrenciaRepositorio;
   readonly cortes: CorteRepositorio;
   readonly deudas: DeudaRepositorio;
+  readonly ajustes: AjusteRepositorio;
 };
+
+/** Preferencias del usuario, por clave. */
+export interface AjusteRepositorio {
+  obtener(clave: string): string | null;
+  guardar(clave: string, valor: string): void;
+}
 
 export interface UnidadDeTrabajo {
   /** Ejecuta todo o nada: si `trabajo` lanza un error, se revierte. */

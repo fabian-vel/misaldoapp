@@ -9,6 +9,7 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0A0C",
     "android": {
+      "package": "com.fabianvel.misaldo",
       "adaptiveIcon": {
         "backgroundColor": "#0A0A0C",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -33,7 +34,8 @@
         }
       ],
       "expo-sqlite",
-      "expo-sharing"
+      "expo-sharing",
+      ["expo-notifications", { "color": "#CDFF4F" }]
     ],
     "experiments": {
       "typedRoutes": true,

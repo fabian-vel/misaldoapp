@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import type { EntradaSueldo } from '@/application/use-cases/quincena';
-import { casos } from '@/di/contenedor';
+import { activarAvisos, casos } from '@/di/contenedor';
 import { Screen } from '@/ui/components/Screen';
 import { FormularioSueldo } from '@/ui/features/ajustes/FormularioSueldo';
 
@@ -13,6 +13,7 @@ export default function SueldoScreen() {
 
   const guardar = (entrada: EntradaSueldo) => {
     casos().quincena.configurarSueldo(entrada);
+    void activarAvisos();
     setConfiguracion(casos().quincena.obtenerConfiguracionSueldo());
   };
 

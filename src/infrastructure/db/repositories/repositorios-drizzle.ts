@@ -4,6 +4,7 @@ import { ErrorDominio } from '../../../domain/errors/error-dominio';
 import type { Repositorios, UnidadDeTrabajo } from '../../../domain/ports/repositorios';
 import { crearFecha } from '../../../domain/value-objects/fecha';
 import {
+  ajuste,
   categoria,
   corteQuincena,
   cuenta,
@@ -103,6 +104,20 @@ export function crearRepositorios(db: BaseDatos): Repositorios {
           .orderBy(asc(movimiento.fecha), asc(movimiento.creadoEn))
           .all()
           .map(aMovimiento),
+    },
+
+    ajustes: {
+      obtener: (clave) => {
+        const fila = db.select().from(ajuste).where(eq(ajuste.clave, clave)).get();
+        return fila ? (JSON.parse(fila.valor) as string) : null;
+      },
+      guardar: (clave, valor) => {
+        const fila = { clave, valor: JSON.stringify(valor) };
+        db.insert(ajuste)
+          .values(fila)
+          .onConflictDoUpdate({ target: ajuste.clave, set: fila })
+          .run();
+      },
     },
 
     deudas: {

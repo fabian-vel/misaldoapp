@@ -4,7 +4,7 @@ import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { Repositorios } from '../../domain/ports/repositorios';
 import type { DiaMes } from '../../domain/services/calculadora-recurrencias';
 import { crearMonto, type Dinero } from '../../domain/value-objects/dinero';
-import { categoriaDeTipo, cuentaActiva, type Dependencias } from './dependencias';
+import { categoriaDeTipo, cuentaActiva, horaAvisos, type Dependencias } from './dependencias';
 import { crearCasosDeudas } from './deudas';
 import { crearCasosQuincena } from './quincena';
 
@@ -74,7 +74,7 @@ export function crearCasosPagosProgramados(dependencias: Dependencias) {
           esSueldo: false,
           recordatorioActivo: true,
           recordatorioDiasAntes: 1,
-          recordatorioHora: '08:00',
+          recordatorioHora: horaAvisos(r),
           activa: true,
           creadoEn: ahora,
           actualizadoEn: ahora,
