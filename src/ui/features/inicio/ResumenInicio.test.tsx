@@ -66,7 +66,14 @@ const datos = (cambios: Partial<DatosInicio> = {}): DatosInicio => ({
 });
 
 test('muestra disponible, días para el sueldo y estado vacío', async () => {
-  await render(<ResumenInicio onConfirmar={jest.fn()} onVerCuentas={jest.fn()} datos={datos()} />);
+  await render(
+    <ResumenInicio
+      onConfirmar={jest.fn()}
+      onVerCuentas={jest.fn()}
+      onConfigurarSueldo={jest.fn()}
+      datos={datos()}
+    />,
+  );
   expect(screen.getByText('$ 1.840.500')).toBeTruthy();
   expect(screen.getByText('Quedan 8 días · próximo sueldo 30 nov')).toBeTruthy();
   expect(screen.getByText('+ $ 3.200.000')).toBeTruthy();
@@ -77,14 +84,18 @@ test('muestra disponible, días para el sueldo y estado vacío', async () => {
 });
 
 test('pide configurar el sueldo si no existe', async () => {
+  const onConfigurarSueldo = jest.fn();
   await render(
     <ResumenInicio
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
+      onConfigurarSueldo={onConfigurarSueldo}
       datos={datos({ sueldoConfigurado: false })}
     />,
   );
-  expect(screen.getByText('Configura tu sueldo en Ajustes')).toBeTruthy();
+  expect(screen.getByText('Aún sin sueldo configurado')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Configurar sueldo' }));
+  expect(onConfigurarSueldo).toHaveBeenCalled();
 });
 
 test('avisa si el sueldo está atrasado', async () => {
@@ -92,6 +103,7 @@ test('avisa si el sueldo está atrasado', async () => {
     <ResumenInicio
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
+      onConfigurarSueldo={jest.fn()}
       datos={datos({ diasParaSueldo: -2 })}
     />,
   );
@@ -103,6 +115,7 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
     <ResumenInicio
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
+      onConfigurarSueldo={jest.fn()}
       datos={datos({
         cuentas: [{ id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', saldo: d(320000) }],
         proximosPagos: [
@@ -136,6 +149,7 @@ test('ofrece confirmar la quincena cuando ya llegó', async () => {
     <ResumenInicio
       onConfirmar={onConfirmar}
       onVerCuentas={jest.fn()}
+      onConfigurarSueldo={jest.fn()}
       datos={datos({
         sueldoPorConfirmar: { fecha: crearFecha('2026-11-30'), monto: crearMonto(3200000) },
       })}

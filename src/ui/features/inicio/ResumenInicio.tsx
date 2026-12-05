@@ -26,7 +26,7 @@ export function totalesQuincena(r: ResumenQuincena) {
 }
 
 function lineaSueldo(datos: DatosInicio): string {
-  if (!datos.sueldoConfigurado) return 'Configura tu sueldo en Ajustes';
+  if (!datos.sueldoConfigurado) return 'Aún sin sueldo configurado';
   const fecha = formatearFechaCorta(datos.periodo.proximoPago);
   if (datos.diasParaSueldo < 0) return `Sueldo pendiente desde el ${fecha}`;
   if (datos.diasParaSueldo === 0) return `Hoy te pagan · ${fecha}`;
@@ -42,9 +42,10 @@ type Props = {
   datos: DatosInicio;
   onConfirmar: () => void;
   onVerCuentas: () => void;
+  onConfigurarSueldo: () => void;
 };
 
-export function ResumenInicio({ datos, onConfirmar, onVerCuentas }: Props) {
+export function ResumenInicio({ datos, onConfirmar, onVerCuentas, onConfigurarSueldo }: Props) {
   const { resumen, hoy } = datos;
   const { entro, salio, progreso } = totalesQuincena(resumen);
   const porConfirmar = datos.sueldoPorConfirmar;
@@ -54,6 +55,13 @@ export function ResumenInicio({ datos, onConfirmar, onVerCuentas }: Props) {
       contentContainerClassName="gap-[22px] pb-8 pt-5"
       showsVerticalScrollIndicator={false}
     >
+      {datos.sueldoConfigurado ? null : (
+        <EmptyState
+          titulo="Bienvenido a MiSaldo+"
+          descripcion="Empieza con tu sueldo: con él armamos tus quincenas del 15 y fin de mes, y te avisamos un día antes del pago."
+          accion={{ etiqueta: 'Configurar sueldo', onPress: onConfigurarSueldo }}
+        />
+      )}
       {porConfirmar ? (
         <Card className="gap-3 border-accent">
           <Text className="font-body text-[14px] text-text">
