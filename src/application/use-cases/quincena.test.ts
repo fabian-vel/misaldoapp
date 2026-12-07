@@ -457,3 +457,63 @@ describe('movimientos del sueldo', () => {
     expect(disponible()).toBe(3000000);
   });
 });
+
+describe('empezar con la quincena en curso', () => {
+  // El sueldo se configura el 4 dic: no existe el pago del 30 nov.
+  beforeEach(() => {
+    entorno.cerrar();
+    entorno = crearEntorno('2026-12-04');
+    quincena = crearCasosQuincena(entorno.dependencias);
+    movimientos = crearCasosMovimientos(entorno.dependencias);
+    quincena.configurarSueldo({ montoQuincena: 3000000, montoFinDeMes: 3200000 });
+  });
+
+  test('ofrece el último pago antes de hoy y sus fechas posibles', () => {
+    expect(quincena.prepararInicio()).toEqual({
+      pagoProgramado: '2026-11-30',
+      fechasPosibles: ['2026-11-29', '2026-11-30'],
+    });
+  });
+
+  test('abre la quincena desde ese pago con lo que queda hoy', () => {
+    const periodo = quincena.iniciarQuincenaEnCurso({ fechaReal: '2026-11-30', saldoHoy: 850000 });
+    expect(periodo).toMatchObject({ inicio: '2026-11-30', fin: '2026-12-14' });
+    expect(disponible()).toBe(850000);
+    expect(quincena.obtenerResumenQuincena().periodo.inicio).toBe('2026-11-30');
+    expect(quincena.prepararInicio()).toBeNull();
+    expect(entorno.repos.ajustes.obtener('inicio_registro')).toBe('2026-12-04');
+  });
+
+  test('el siguiente sueldo cierra esa quincena con su sobrante', () => {
+    quincena.iniciarQuincenaEnCurso({ fechaReal: '2026-11-29', saldoHoy: 850000 });
+    gastar(50000);
+    const { corte } = confirmar('2026-12-15', '2026-12-14');
+    expect(corte).toMatchObject({ sobrante: 800000 });
+    expect(disponible()).toBe(3800000);
+  });
+
+  test('deshacer el inicio deja confirmar el siguiente sueldo', () => {
+    quincena.iniciarQuincenaEnCurso({ fechaReal: '2026-11-30', saldoHoy: 850000 });
+    const inicio = quincena.ultimoSueldoConfirmado();
+    quincena.deshacerConfirmacionSueldo(inicio!.ocurrenciaId);
+    expect(disponible()).toBe(0);
+    expect(fechasPendientes()).not.toContain('2026-11-30');
+    expect(quincena.prepararInicio()).not.toBeNull();
+    expect(() => confirmar('2026-12-15')).not.toThrow();
+  });
+
+  test.each([
+    ['saldo en cero', { fechaReal: '2026-11-30', saldoHoy: 0 }, 'MONTO_INVALIDO'],
+    ['fecha fuera del pago', { fechaReal: '2026-11-27', saldoHoy: 1000 }, 'PERIODO_INVALIDO'],
+  ])('rechaza %s', (_caso, entrada, codigo) => {
+    expect(codigoDe(() => quincena.iniciarQuincenaEnCurso(entrada))).toBe(codigo);
+    expect(quincena.prepararInicio()).not.toBeNull();
+  });
+
+  test('no se puede empezar dos veces', () => {
+    quincena.iniciarQuincenaEnCurso({ fechaReal: '2026-11-30', saldoHoy: 850000 });
+    expect(
+      codigoDe(() => quincena.iniciarQuincenaEnCurso({ fechaReal: '2026-11-30', saldoHoy: 1 })),
+    ).toBe('OCURRENCIA_INVALIDA');
+  });
+});

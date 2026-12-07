@@ -11,7 +11,12 @@ import {
   type ResumenQuincena,
 } from '../../domain/services/resumen-quincena';
 import { crearMonto, type Dinero } from '../../domain/value-objects/dinero';
-import { crearFecha, sumarDias, type Fecha } from '../../domain/value-objects/fecha';
+import {
+  crearFecha,
+  sumarDias,
+  ultimoDiaDelMes,
+  type Fecha,
+} from '../../domain/value-objects/fecha';
 import {
   abrirPeriodo,
   periodoProgramado,
@@ -22,6 +27,8 @@ import { categoriaDeTipo, horaAvisos, type Dependencias } from './dependencias';
 
 const VENTANA_DIAS = 60;
 const CATEGORIA_SUELDO = 'cat-ingreso-sueldo';
+/** Día en que se empezó a usar la app: lo gastado antes ya está en el saldo inicial. */
+export const CLAVE_INICIO_REGISTRO = 'inicio_registro';
 
 export type EntradaSueldo = {
   readonly montoQuincena: number;
@@ -46,6 +53,18 @@ export type ConfiguracionSueldo = {
   readonly montoQuincena: Dinero | null;
   readonly montoFinDeMes: Dinero | null;
   readonly proximos: readonly { id: string; fecha: Fecha; monto: Dinero }[];
+};
+
+export type EntradaInicio = {
+  /** Día en que llegó el último sueldo (el programado o uno antes). */
+  readonly fechaReal: string;
+  /** Lo que queda hoy en la bolsa Quincena. */
+  readonly saldoHoy: number;
+};
+
+export type PreparacionInicio = {
+  readonly pagoProgramado: Fecha;
+  readonly fechasPosibles: readonly Fecha[];
 };
 
 export type PreparacionConfirmacion = {
@@ -148,6 +167,74 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         guardarReglaSueldo(r, 15, crearMonto(entrada.montoQuincena));
         guardarReglaSueldo(r, 'ULTIMO', crearMonto(entrada.montoFinDeMes));
         generar(r);
+      }),
+
+    /** El último pago anterior a hoy, si aún no se ha empezado ninguna quincena. */
+    prepararInicio: (): PreparacionInicio | null =>
+      unidad.ejecutar((r) => {
+        if (reglasSueldo(r).length === 0 || ultimaConfirmada(r)) return null;
+        const hoy = reloj.hoy();
+        const { pagoProgramado } = periodoProgramado(hoy);
+        const fechasPosibles = [sumarDias(pagoProgramado, -1), pagoProgramado].filter(
+          (fecha) => fecha <= hoy,
+        );
+        return { pagoProgramado, fechasPosibles };
+      }),
+
+    /**
+     * Empieza a usar la app a mitad de quincena: marca como recibido el último sueldo y deja en
+     * la bolsa lo que queda hoy. Lo gastado antes de hoy ya está descontado de ese saldo.
+     */
+    iniciarQuincenaEnCurso: (entrada: EntradaInicio): Periodo =>
+      unidad.ejecutar((r) => {
+        if (ultimaConfirmada(r)) {
+          throw new ErrorDominio('OCURRENCIA_INVALIDA', 'Ya empezaste con una quincena');
+        }
+        const hoy = reloj.hoy();
+        const ahora = reloj.ahora();
+        const saldo = crearMonto(entrada.saldoHoy);
+        const fechaReal = crearFecha(entrada.fechaReal);
+        const { pagoProgramado } = periodoProgramado(hoy);
+        if (fechaReal > hoy) {
+          throw new ErrorDominio('PERIODO_INVALIDO', 'El pago no puede tener fecha futura');
+        }
+        const periodo = abrirPeriodo(pagoProgramado, fechaReal);
+        const dia: DiaMes = pagoProgramado === ultimoDiaDelMes(pagoProgramado) ? 'ULTIMO' : 15;
+        const regla = reglaSueldoDelDia(r, dia);
+        if (!regla) throw new ErrorDominio('REGLA_INVALIDA', 'Primero configura tu sueldo');
+
+        // Las reglas empiezan el día en que se configuran: el pago anterior no existe aún.
+        const existente = r.ocurrencias
+          .listarEnRango(pagoProgramado, pagoProgramado)
+          .find((o) => o.reglaId === regla.id);
+        const ocurrencia: Ocurrencia = existente ?? {
+          id: generarId(),
+          reglaId: regla.id,
+          fecha: pagoProgramado,
+          monto: regla.monto,
+          estado: 'PENDIENTE',
+          movimientoId: null,
+        };
+        const movimiento: Movimiento = {
+          id: generarId(),
+          tipo: 'INGRESO',
+          monto: saldo,
+          fecha: fechaReal,
+          cuentaId: regla.cuentaId ?? r.cuentas.obtenerBolsa().id,
+          cuentaDestinoId: null,
+          categoriaId: regla.categoriaId,
+          deudaId: null,
+          ocurrenciaId: ocurrencia.id,
+          nota: 'Saldo al empezar a usar MiSaldo+',
+          medioPago: null,
+          creadoEn: ahora,
+          actualizadoEn: ahora,
+        };
+        if (!existente) r.ocurrencias.insertarNuevas([ocurrencia]);
+        r.movimientos.guardar(movimiento);
+        r.ocurrencias.guardar({ ...ocurrencia, estado: 'PAGADA', movimientoId: movimiento.id });
+        r.ajustes.guardar(CLAVE_INICIO_REGISTRO, hoy);
+        return periodo;
       }),
 
     /** El sueldo pendiente más antiguo y las fechas reales con las que hoy se puede confirmar. */
@@ -305,6 +392,11 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         r.movimientos
           .listarPorOcurrencia(ocurrenciaId)
           .forEach((movimiento) => r.movimientos.eliminar(movimiento.id));
+        // La creó `iniciarQuincenaEnCurso`: si quedara pendiente, bloquearía el siguiente sueldo.
+        if (regla && previa.ocurrencia.fecha < regla.fechas.fechaInicio) {
+          r.ocurrencias.eliminar(ocurrenciaId);
+          return;
+        }
         r.ocurrencias.guardar({
           ...previa.ocurrencia,
           monto: regla?.monto ?? previa.ocurrencia.monto,
