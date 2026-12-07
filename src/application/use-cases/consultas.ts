@@ -71,6 +71,8 @@ export type DatosInicio = {
   readonly sueldoConfigurado: boolean;
   /** Presente desde un día antes del pago, mientras no se confirme. */
   readonly sueldoPorConfirmar: { fecha: Fecha; monto: Dinero } | null;
+  /** Pago con el que se puede empezar la quincena en curso; null si ya se empezó. */
+  readonly inicioPendiente: Fecha | null;
   readonly cuentas: readonly CuentaConSaldo[];
   readonly proximosPagos: readonly PagoProgramado[];
   readonly recientes: readonly MovimientoReciente[];
@@ -194,6 +196,7 @@ export function crearConsultas(dependencias: Dependencias) {
     obtenerInicio: (): DatosInicio => {
       const { periodo, resumen } = quincena.obtenerResumenQuincena();
       const porConfirmar = sueldoConfirmable();
+      const inicio = quincena.prepararInicio();
       return unidad.ejecutar((r) => {
         const hoy = reloj.hoy();
         const movimientos = r.movimientos.listar();
@@ -248,6 +251,7 @@ export function crearConsultas(dependencias: Dependencias) {
           sueldoPorConfirmar: porConfirmar
             ? { fecha: porConfirmar.fecha, monto: porConfirmar.monto }
             : null,
+          inicioPendiente: inicio?.pagoProgramado ?? null,
           cuentas,
           proximosPagos,
           recientes,

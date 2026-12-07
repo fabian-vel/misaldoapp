@@ -18,6 +18,7 @@ export default function InicioScreen() {
         onVerCuentas={() => router.push('/cuentas')}
         onConfigurarSueldo={() => router.push('/sueldo')}
         onVerGastos={() => router.push('/gastos')}
+        onEmpezarQuincena={() => router.push('/empezar-quincena')}
       />
     </Screen>
   );

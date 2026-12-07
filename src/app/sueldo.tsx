@@ -15,6 +15,8 @@ export default function SueldoScreen() {
     casos().quincena.configurarSueldo(entrada);
     void activarAvisos();
     setConfiguracion(casos().quincena.obtenerConfiguracionSueldo());
+    // La primera vez se pregunta por la quincena que ya va en curso.
+    if (casos().quincena.prepararInicio()) router.push('/empezar-quincena');
   };
 
   return (

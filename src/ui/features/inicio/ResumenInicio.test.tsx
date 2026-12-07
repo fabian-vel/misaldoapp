@@ -59,6 +59,7 @@ const datos = (cambios: Partial<DatosInicio> = {}): DatosInicio => ({
   diasParaSueldo: 8,
   sueldoConfigurado: true,
   sueldoPorConfirmar: null,
+  inicioPendiente: null,
   cuentas: [],
   proximosPagos: [],
   recientes: [],
@@ -72,6 +73,7 @@ test('muestra disponible, días para el sueldo y estado vacío', async () => {
       onVerCuentas={jest.fn()}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
+      onEmpezarQuincena={jest.fn()}
       datos={datos()}
     />,
   );
@@ -92,6 +94,7 @@ test('pide configurar el sueldo si no existe', async () => {
       onVerCuentas={jest.fn()}
       onConfigurarSueldo={onConfigurarSueldo}
       onVerGastos={jest.fn()}
+      onEmpezarQuincena={jest.fn()}
       datos={datos({ sueldoConfigurado: false })}
     />,
   );
@@ -107,6 +110,7 @@ test('avisa si el sueldo está atrasado', async () => {
       onVerCuentas={jest.fn()}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
+      onEmpezarQuincena={jest.fn()}
       datos={datos({ diasParaSueldo: -2 })}
     />,
   );
@@ -120,6 +124,7 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
       onVerCuentas={jest.fn()}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
+      onEmpezarQuincena={jest.fn()}
       datos={datos({
         cuentas: [{ id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', saldo: d(320000) }],
         proximosPagos: [
@@ -155,6 +160,7 @@ test('ofrece confirmar la quincena cuando ya llegó', async () => {
       onVerCuentas={jest.fn()}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
+      onEmpezarQuincena={jest.fn()}
       datos={datos({
         sueldoPorConfirmar: { fecha: crearFecha('2026-11-30'), monto: crearMonto(3200000) },
       })}
@@ -163,4 +169,21 @@ test('ofrece confirmar la quincena cuando ya llegó', async () => {
   expect(screen.getByText('¿Ya te llegó la quincena del 30 nov?')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Confirmar quincena · $ 3.200.000' }));
   expect(onConfirmar).toHaveBeenCalled();
+});
+
+test('ofrece empezar con la quincena en curso', async () => {
+  const onEmpezarQuincena = jest.fn();
+  await render(
+    <ResumenInicio
+      onConfirmar={jest.fn()}
+      onVerCuentas={jest.fn()}
+      onConfigurarSueldo={jest.fn()}
+      onVerGastos={jest.fn()}
+      onEmpezarQuincena={onEmpezarQuincena}
+      datos={datos({ inicioPendiente: crearFecha('2026-11-15') })}
+    />,
+  );
+  expect(screen.getByText('¿Ya te llegó la quincena del 15 nov?')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Empezar' }));
+  expect(onEmpezarQuincena).toHaveBeenCalled();
 });

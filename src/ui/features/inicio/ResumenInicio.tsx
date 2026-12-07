@@ -44,6 +44,7 @@ type Props = {
   onVerCuentas: () => void;
   onConfigurarSueldo: () => void;
   onVerGastos: () => void;
+  onEmpezarQuincena: () => void;
 };
 
 export function ResumenInicio({
@@ -52,6 +53,7 @@ export function ResumenInicio({
   onVerCuentas,
   onConfigurarSueldo,
   onVerGastos,
+  onEmpezarQuincena,
 }: Props) {
   const { resumen, hoy } = datos;
   const { entro, salio, progreso } = totalesQuincena(resumen);
@@ -69,6 +71,13 @@ export function ResumenInicio({
           accion={{ etiqueta: 'Configurar sueldo', onPress: onConfigurarSueldo }}
         />
       )}
+      {datos.inicioPendiente && !porConfirmar ? (
+        <EmptyState
+          titulo={`¿Ya te llegó la quincena del ${formatearFechaCorta(datos.inicioPendiente)}?`}
+          descripcion="Cuéntanos cuánto te queda hoy y llevamos la cuenta desde aquí."
+          accion={{ etiqueta: 'Empezar', onPress: onEmpezarQuincena }}
+        />
+      ) : null}
       {porConfirmar ? (
         <Card className="gap-3 border-accent">
           <Text className="font-body text-[14px] text-text">
