@@ -67,13 +67,13 @@ describe('previsualizarCorte', () => {
 
   test('muestra el corte según la fecha real elegida', () => {
     confirmar('2026-11-15', '2026-11-15');
+    entorno.irA('2026-11-30');
     movimientos.registrarMovimiento({
       tipo: 'GASTO',
       monto: 100000,
       categoriaId: 'cat-gasto-mercado',
       fecha: '2026-11-29',
     });
-    entorno.irA('2026-11-30');
     expect(quincena.previsualizarCorte('2026-11-30')?.sobrante).toBe(2900000);
     // Si llegó el 29, el gasto de ese día ya es de la quincena nueva.
     expect(quincena.previsualizarCorte('2026-11-29')?.sobrante).toBe(3000000);
@@ -84,12 +84,6 @@ test('obtenerCuentas suma el total y pone la bolsa primero', () => {
   const cuentas = crearCasosCuentas(entorno.dependencias);
   cuentas.crearCuenta({ nombre: 'Nequi', tipo: 'BILLETERA', saldoInicial: 320000 });
   confirmar('2026-11-15', '2026-11-15');
-  movimientos.registrarMovimiento({
-    tipo: 'GASTO',
-    monto: 5000,
-    categoriaId: 'cat-gasto-mercado',
-    fecha: '2026-12-01',
-  });
 
   const { total, cuentas: lista } = consultas.obtenerCuentas();
   expect(lista.map((c) => [c.nombre, c.saldo])).toEqual([

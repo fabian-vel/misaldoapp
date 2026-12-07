@@ -5,6 +5,7 @@ import type { Repositorios } from '../../domain/ports/repositorios';
 import { saldoCuenta } from '../../domain/services/saldos';
 import { crearMonto, type Dinero } from '../../domain/value-objects/dinero';
 import { crearFecha, type Fecha } from '../../domain/value-objects/fecha';
+import { validarFechaRegistro } from './quincena';
 import { categoriaDeTipo, cuentaActiva, type Dependencias } from './dependencias';
 
 type TipoRegistrable = 'GASTO' | 'INGRESO' | 'DESCUENTO';
@@ -84,12 +85,14 @@ export function crearCasosMovimientos({ unidad, reloj, generarId }: Dependencias
         const cuentaId = entrada.cuentaId ?? r.cuentas.obtenerBolsa().id;
         cuentaActiva(r, cuentaId);
         categoriaDeTipo(r, entrada.categoriaId, entrada.tipo);
+        const fecha = entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy();
+        validarFechaRegistro(r, reloj.hoy(), fecha);
         const ahora = reloj.ahora();
         const movimiento: Movimiento = {
           id: generarId(),
           tipo: entrada.tipo,
           monto: crearMonto(entrada.monto),
-          fecha: entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy(),
+          fecha,
           cuentaId,
           cuentaDestinoId: null,
           categoriaId: entrada.categoriaId,
@@ -146,6 +149,7 @@ export function crearCasosMovimientos({ unidad, reloj, generarId }: Dependencias
             'Para cambiar la fecha del sueldo, deshaz la confirmación',
           );
         }
+        if (fecha !== actual.fecha) validarFechaRegistro(r, reloj.hoy(), fecha);
 
         const cuentaId = cambios.cuentaId ?? actual.cuentaId;
         const cuentaDestinoId = cambios.cuentaDestinoId ?? actual.cuentaDestinoId;

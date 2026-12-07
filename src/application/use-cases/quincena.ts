@@ -13,6 +13,7 @@ import {
 import { crearMonto, type Dinero } from '../../domain/value-objects/dinero';
 import {
   crearFecha,
+  descomponerFecha,
   sumarDias,
   ultimoDiaDelMes,
   type Fecha,
@@ -99,6 +100,29 @@ function periodoVigente(r: Repositorios, hoy: Fecha): Periodo {
   if (!previa) return periodoProgramado(hoy);
   const periodo = abrirPeriodo(previa.ocurrencia.fecha, previa.fechaReal);
   return hoy > periodo.fin ? { ...periodo, fin: hoy } : periodo;
+}
+
+/**
+ * Primer día en que se puede registrar un movimiento: el inicio de la quincena abierta, o el
+ * día en que se empezó a usar la app si fue después (lo anterior ya está en el saldo inicial).
+ */
+export function fechaMinimaRegistro(r: Repositorios, hoy: Fecha): Fecha {
+  const inicio = periodoVigente(r, hoy).inicio;
+  const empezo = r.ajustes.obtener(CLAVE_INICIO_REGISTRO);
+  return empezo && empezo > inicio ? crearFecha(empezo) : inicio;
+}
+
+/** Un movimiento solo puede caer en la quincena abierta: lo anterior ya se cerró. */
+export function validarFechaRegistro(r: Repositorios, hoy: Fecha, fecha: Fecha): void {
+  const minima = fechaMinimaRegistro(r, hoy);
+  if (fecha >= minima && fecha <= hoy) return;
+  const { dia, mes } = descomponerFecha(minima);
+  throw new ErrorDominio(
+    'FECHA_INVALIDA',
+    fecha > hoy
+      ? 'No puedes registrar movimientos con fecha futura'
+      : `Solo puedes registrar desde el ${dia}/${mes}, inicio de tu quincena`,
+  );
 }
 
 const periodoDeCorte = (inicio: Fecha, fin: Fecha, pagoProgramado: Fecha): Periodo => ({

@@ -18,7 +18,7 @@ import {
 } from '../../domain/value-objects/dinero';
 import { crearFecha, type Fecha } from '../../domain/value-objects/fecha';
 import { categoriaDeTipo, cuentaActiva, horaAvisos, type Dependencias } from './dependencias';
-import { crearCasosQuincena } from './quincena';
+import { crearCasosQuincena, validarFechaRegistro } from './quincena';
 
 export type EntradaDeuda = {
   readonly nombre: string;
@@ -234,13 +234,15 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         if (entrada.ocurrenciaId && !ocurrencia) {
           throw new ErrorDominio('OCURRENCIA_INVALIDA', 'Esa cuota no está pendiente');
         }
+        const fecha = entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy();
+        validarFechaRegistro(r, reloj.hoy(), fecha);
         const ahora = reloj.ahora();
         const movimiento: Movimiento = {
           ...movimientoBase(ahora),
           id: generarId(),
           tipo: 'PAGO_DEUDA',
           monto: crearMonto(entrada.monto),
-          fecha: entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy(),
+          fecha,
           cuentaId,
           categoriaId: null,
           deudaId: deuda.id,

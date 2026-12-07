@@ -9,12 +9,13 @@ import type { EntradaMovimiento } from '@/application/use-cases/movimientos';
 import type { MedioPago } from '@/domain/entities/movimiento';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
 import { crearDinero } from '@/domain/value-objects/dinero';
-import { sumarDias } from '@/domain/value-objects/fecha';
+import { diferenciaDias, sumarDias, type Fecha } from '@/domain/value-objects/fecha';
 import { Amount } from '@/ui/components/Amount';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { Chip } from '@/ui/components/Chip';
 import { Keypad } from '@/ui/components/Keypad';
 import { Segmented } from '@/ui/components/Segmented';
+import { formatearFechaRelativa } from '@/ui/formato';
 import { colores } from '@/ui/theme/tokens';
 
 type Tipo = EntradaMovimiento['tipo'] | 'PAGO';
@@ -90,7 +91,13 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
     tarjetaInicial >= 0 ? opciones.cuentas.length + tarjetaInicial : 0,
   );
   const [medio, setMedio] = useState(0);
-  const [ayer, setAyer] = useState(false);
+  const [fecha, setFecha] = useState<Fecha>(opciones.hoy);
+  const [eligiendoFecha, setEligiendoFecha] = useState(false);
+  // De hoy hacia atrás, hasta el inicio de la quincena abierta.
+  const fechas = Array.from(
+    { length: Math.max(diferenciaDias(opciones.fechaMinima, opciones.hoy), 0) + 1 },
+    (_, i) => sumarDias(opciones.hoy, -i),
+  );
   const [error, setError] = useState<string | null>(null);
 
   const esPago = tipo === 'PAGO';
@@ -115,7 +122,6 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
   const valido = monto > 0 && (esPago ? deuda !== undefined : categoria !== null);
 
   const guardar = () => {
-    const fecha = ayer ? sumarDias(opciones.hoy, -1) : opciones.hoy;
     const medioPago = conMedio ? MEDIOS[medio].valor : null;
     try {
       if (esPago) {
@@ -199,9 +205,10 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
 
         <View className="flex-row flex-wrap justify-center gap-1.5">
           <Chip
-            etiqueta={ayer ? 'Ayer' : 'Hoy'}
+            etiqueta={formatearFechaRelativa(fecha, opciones.hoy)}
             Icono={CalendarDays}
-            onPress={() => setAyer(!ayer)}
+            seleccionado={eligiendoFecha}
+            onPress={() => setEligiendoFecha(!eligiendoFecha)}
           />
           <Chip
             etiqueta={cuentaElegida?.nombre ?? 'Quincena'}
@@ -216,6 +223,26 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
             />
           ) : null}
         </View>
+
+        {eligiendoFecha ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerClassName="gap-1.5"
+          >
+            {fechas.map((f) => (
+              <Chip
+                key={f}
+                etiqueta={formatearFechaRelativa(f, opciones.hoy)}
+                seleccionado={f === fecha}
+                onPress={() => {
+                  setFecha(f);
+                  setEligiendoFecha(false);
+                }}
+              />
+            ))}
+          </ScrollView>
+        ) : null}
 
         {esPago && opciones.deudas.length === 0 ? (
           <Text className="text-center font-body text-[13px] text-text-muted">

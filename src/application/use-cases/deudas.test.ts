@@ -160,6 +160,12 @@ describe('registrarPagoDeuda', () => {
     expect(codigoDe(() => p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 0 }))).toBe(
       'MONTO_INVALIDO',
     );
+    // Antes de la quincena abierta (15 nov): ese pago ya salió de una quincena cerrada.
+    expect(
+      codigoDe(() =>
+        p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 1, fecha: '2026-11-14' }),
+      ),
+    ).toBe('FECHA_INVALIDA');
     expect(p.entorno.repos.movimientos.listar()).toHaveLength(0);
   });
 });

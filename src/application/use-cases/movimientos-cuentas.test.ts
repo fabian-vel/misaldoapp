@@ -194,23 +194,17 @@ describe('transferirEntreCuentas', () => {
     expect(saldo(billetera.id)).toBe(0);
   });
 
-  test('un ingreso con fecha futura no cuenta como disponible hoy', () => {
-    movimientos.registrarMovimiento({
-      tipo: 'INGRESO',
-      monto: 500000,
-      categoriaId: SUELDO,
-      fecha: '2026-11-30',
-    });
-    const billetera = nuevaBilletera();
-    expect(
-      codigoDe(() =>
-        movimientos.transferirEntreCuentas({
-          monto: 1000,
-          cuentaOrigenId: BOLSA,
-          cuentaDestinoId: billetera.id,
-        }),
-      ),
-    ).toBe('DISPONIBLE_INSUFICIENTE');
+  test('solo registra o mueve fechas dentro de la quincena abierta', () => {
+    // Sin sueldo confirmado, la quincena abierta es la programada: 15 al 29 nov.
+    const gasto = (fecha: string) =>
+      movimientos.registrarMovimiento({ tipo: 'GASTO', monto: 1000, categoriaId: MERCADO, fecha });
+    expect(codigoDe(() => gasto('2026-11-14'))).toBe('FECHA_INVALIDA');
+    expect(codigoDe(() => gasto('2026-11-23'))).toBe('FECHA_INVALIDA');
+    const valido = gasto('2026-11-15');
+    expect(codigoDe(() => movimientos.editarMovimiento(valido.id, { fecha: '2026-11-10' }))).toBe(
+      'FECHA_INVALIDA',
+    );
+    expect(saldo(BOLSA)).toBe(-1000);
   });
 
   test('traer plata a la bolsa desde otra cuenta sube el disponible', () => {

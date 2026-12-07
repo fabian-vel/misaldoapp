@@ -19,6 +19,7 @@ const cat = (id: string, nombre: string, tipo: TipoCategoria): Categoria => ({
 
 const opciones: OpcionesRegistro = {
   hoy: crearFecha('2026-11-22'),
+  fechaMinima: crearFecha('2026-11-15'),
   cuentas: [
     { id: 'cuenta-quincena', nombre: 'Quincena' },
     { id: 'nequi', nombre: 'Nequi' },
@@ -83,6 +84,10 @@ test('cambia fecha, cuenta, medio y categoría', async () => {
   await renderizar(onGuardar);
   await escribir('5');
   await fireEvent.press(screen.getByRole('button', { name: 'Hoy' }));
+  // Solo ofrece días de la quincena abierta: del 22 hacia atrás hasta el 15.
+  expect(screen.getByRole('button', { name: '15 nov' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '14 nov' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Ayer' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Quincena' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Efectivo' }));
   await fireEvent.press(screen.getByRole('radio', { name: 'Mercado' }));

@@ -19,7 +19,7 @@ import {
 } from '../../domain/value-objects/fecha';
 import type { Periodo } from '../../domain/value-objects/periodo';
 import type { Dependencias } from './dependencias';
-import { crearCasosQuincena } from './quincena';
+import { crearCasosQuincena, fechaMinimaRegistro } from './quincena';
 
 export type CuentaConSaldo = {
   readonly id: string;
@@ -30,6 +30,8 @@ export type CuentaConSaldo = {
 
 export type OpcionesRegistro = {
   readonly hoy: Fecha;
+  /** Primer día que se puede elegir: el inicio de la quincena abierta. */
+  readonly fechaMinima: Fecha;
   /** La bolsa Quincena va primero: es la cuenta por defecto. */
   readonly cuentas: readonly { id: string; nombre: string }[];
   readonly categorias: Readonly<Record<TipoCategoria, readonly Categoria[]>>;
@@ -163,6 +165,7 @@ export function crearConsultas(dependencias: Dependencias) {
         const activas = r.deudas.listar().filter((d) => d.estado === 'ACTIVA');
         return {
           hoy: reloj.hoy(),
+          fechaMinima: fechaMinimaRegistro(r, reloj.hoy()),
           cuentas,
           categorias,
           masUsada,

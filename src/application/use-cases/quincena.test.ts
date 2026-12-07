@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { crearMonto } from '../../domain/value-objects/dinero';
 import { crearFecha } from '../../domain/value-objects/fecha';
+import { crearConsultas } from './consultas';
 import { crearCasosCuentas } from './cuentas';
 import { codigoDe, crearEntorno } from './entorno-prueba';
 import { crearCasosMovimientos } from './movimientos';
@@ -30,8 +31,11 @@ const confirmar = (programada: string, real = programada, monto = 3000000) => {
     fechaReal: real,
   });
 };
-const gastar = (monto: number, fecha?: string) =>
-  movimientos.registrarMovimiento({ tipo: 'GASTO', monto, categoriaId: MERCADO, fecha });
+const gastar = (monto: number, fecha?: string) => {
+  // Solo se registra dentro de la quincena abierta: el reloj avanza hasta el día del gasto.
+  if (fecha) entorno.irA(fecha);
+  return movimientos.registrarMovimiento({ tipo: 'GASTO', monto, categoriaId: MERCADO, fecha });
+};
 const disponible = () => quincena.obtenerResumenQuincena().resumen.disponible;
 
 beforeEach(() => {
@@ -508,6 +512,17 @@ describe('empezar con la quincena en curso', () => {
   ])('rechaza %s', (_caso, entrada, codigo) => {
     expect(codigoDe(() => quincena.iniciarQuincenaEnCurso(entrada))).toBe(codigo);
     expect(quincena.prepararInicio()).not.toBeNull();
+  });
+
+  test('no deja registrar antes del día en que se empezó', () => {
+    quincena.iniciarQuincenaEnCurso({ fechaReal: '2026-11-30', saldoHoy: 850000 });
+    const gasto = (fecha: string) =>
+      movimientos.registrarMovimiento({ tipo: 'GASTO', monto: 1000, categoriaId: MERCADO, fecha });
+    expect(codigoDe(() => gasto('2026-12-02'))).toBe('FECHA_INVALIDA');
+    gasto('2026-12-04');
+    expect(disponible()).toBe(849000);
+    const consultas = crearConsultas(entorno.dependencias);
+    expect(consultas.obtenerOpcionesRegistro().fechaMinima).toBe('2026-12-04');
   });
 
   test('no se puede empezar dos veces', () => {
