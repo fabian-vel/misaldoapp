@@ -52,7 +52,7 @@ test('muestra el error del dominio sin perder lo escrito', async () => {
   expect(screen.getByDisplayValue('$ 5')).toBeTruthy();
 });
 
-test('carga los montos guardados y lista las próximas quincenas', async () => {
+test('abre con los montos vacíos, conserva el medio y lista las próximas quincenas', async () => {
   await render(
     <FormularioSueldo
       configuracion={{
@@ -64,7 +64,7 @@ test('carga los montos guardados y lista las próximas quincenas', async () => {
       onGuardar={jest.fn()}
     />,
   );
-  expect(screen.getByDisplayValue('$ 3.000.000')).toBeTruthy();
+  expect(screen.queryByDisplayValue('$ 3.000.000')).toBeNull();
   expect(screen.getByRole('button', { name: 'Consignación' })).toBeSelected();
   expect(screen.getByText('30 nov')).toBeTruthy();
   expect(screen.getByText('+ $ 3.200.000')).toBeTruthy();

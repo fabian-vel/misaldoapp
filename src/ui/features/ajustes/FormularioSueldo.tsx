@@ -4,7 +4,6 @@ import { ScrollView, Text, View } from 'react-native';
 import type { ConfiguracionSueldo, EntradaSueldo } from '@/application/use-cases/quincena';
 import type { MedioPago } from '@/domain/entities/movimiento';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
-import type { Dinero } from '@/domain/value-objects/dinero';
 import { Amount } from '@/ui/components/Amount';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { CampoMonto } from '@/ui/components/CampoMonto';
@@ -20,16 +19,15 @@ const MEDIOS: { valor: MedioPago; etiqueta: string }[] = [
   { valor: 'TRANSFERENCIA', etiqueta: 'Transferencia' },
 ];
 
-const aDigitos = (monto: Dinero | null) => (monto ? String(monto) : '');
-
 type Props = {
   configuracion: ConfiguracionSueldo;
   onGuardar: (entrada: EntradaSueldo) => void;
 };
 
 export function FormularioSueldo({ configuracion, onGuardar }: Props) {
-  const [quincena, setQuincena] = useState(aDigitos(configuracion.montoQuincena));
-  const [finDeMes, setFinDeMes] = useState(aDigitos(configuracion.montoFinDeMes));
+  // Decisión del usuario: los montos arrancan vacíos; los vigentes se ven en "Próximas quincenas".
+  const [quincena, setQuincena] = useState('');
+  const [finDeMes, setFinDeMes] = useState('');
   const [medio, setMedio] = useState<MedioPago | null>(configuracion.medioPago);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const valido = quincena !== '' && finDeMes !== '' && medio !== null;
