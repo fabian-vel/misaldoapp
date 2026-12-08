@@ -21,8 +21,9 @@ const opciones: OpcionesRegistro = {
   hoy: crearFecha('2026-11-22'),
   fechaMinima: crearFecha('2026-11-15'),
   cuentas: [
-    { id: 'cuenta-quincena', nombre: 'Quincena' },
-    { id: 'nequi', nombre: 'Nequi' },
+    { id: 'cuenta-quincena', nombre: 'Quincena', tipo: 'QUINCENA' },
+    { id: 'nequi', nombre: 'Nequi', tipo: 'BILLETERA' },
+    { id: 'efectivo', nombre: 'Efectivo', tipo: 'EFECTIVO' },
   ],
   categorias: {
     GASTO: [cat('mercado', 'Mercado', 'GASTO'), cat('comida', 'Comida', 'GASTO')],
@@ -79,7 +80,7 @@ test('un gasto se guarda con lo que viene por defecto', async () => {
       categoriaId: 'comida',
       fecha: '2026-11-22',
       cuentaId: 'cuenta-quincena',
-      medioPago: 'EFECTIVO',
+      medioPago: 'DEBITO',
     },
   });
 });
@@ -93,8 +94,9 @@ test('cambia fecha, cuenta, medio y categoría', async () => {
   expect(screen.getByRole('button', { name: '15 nov' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '14 nov' })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Ayer' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Quincena' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Efectivo' }));
+  expect(screen.getByText('¿De dónde sale la plata?')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Nequi' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Transferencia' }));
   await fireEvent.press(screen.getByRole('radio', { name: 'Mercado' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar gasto' }));
 
@@ -106,8 +108,22 @@ test('cambia fecha, cuenta, medio y categoría', async () => {
       categoriaId: 'mercado',
       fecha: '2026-11-21',
       cuentaId: 'nequi',
-      medioPago: 'DEBITO',
+      medioPago: 'TRANSFERENCIA',
     },
+  });
+});
+
+test('desde la cuenta de efectivo no pregunta el medio y lo guarda como efectivo', async () => {
+  const onGuardar = jest.fn();
+  await renderizar(onGuardar);
+  await escribir('5');
+  // El primero es la cuenta; el segundo, el medio de pago.
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Efectivo' })[0]);
+  expect(screen.queryByText('¿Cómo pagaste?')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar gasto' }));
+  expect(onGuardar).toHaveBeenCalledWith({
+    clase: 'movimiento',
+    datos: expect.objectContaining({ cuentaId: 'efectivo', medioPago: 'EFECTIVO' }),
   });
 });
 
@@ -116,7 +132,8 @@ test('un ingreso usa sus categorías y no lleva medio de pago', async () => {
   await renderizar(onGuardar);
   await fireEvent.press(screen.getByRole('radio', { name: 'Ingreso' }));
   expect(screen.getByText('¿Cuánto recibiste?')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Efectivo' })).toBeNull();
+  expect(screen.getByText('¿A dónde entra?')).toBeTruthy();
+  expect(screen.queryByText('¿Cómo pagaste?')).toBeNull();
   await escribir('7');
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar ingreso' }));
 
@@ -217,8 +234,8 @@ test('una deuda sin cuota solo ofrece pagar todo el saldo', async () => {
 test('un gasto con tarjeta de crédito es una compra y no lleva medio de pago', async () => {
   const onGuardar = jest.fn();
   await renderizar(onGuardar, { tarjetaId: 'visa' });
-  expect(screen.getByRole('button', { name: 'Visa (crédito)' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Efectivo' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Visa (crédito)' })).toBeSelected();
+  expect(screen.queryByText('¿Cómo pagaste?')).toBeNull();
   await escribir('389');
   await fireEvent.press(screen.getByRole('button', { name: '0' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar en tarjeta' }));

@@ -1,4 +1,4 @@
-import { CreditCard, Wallet, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -44,10 +44,16 @@ const BOTON: Record<Tipo, string> = {
   PAGO: 'Registrar pago',
 };
 const MEDIOS: { valor: MedioPago; etiqueta: string }[] = [
-  { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
   { valor: 'DEBITO', etiqueta: 'Débito' },
   { valor: 'TRANSFERENCIA', etiqueta: 'Transferencia' },
+  { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
 ];
+const ORIGEN: Record<Tipo, string> = {
+  GASTO: '¿De dónde sale la plata?',
+  INGRESO: '¿A dónde entra?',
+  DESCUENTO: '¿De qué cuenta lo descuentan?',
+  PAGO: '¿De dónde sale la plata?',
+};
 
 type Props = {
   opciones: OpcionesRegistro;
@@ -113,7 +119,10 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
       : []),
   ];
   const cuentaElegida = cuentas[cuenta] ?? cuentas[0];
-  const conMedio = (esPago || tipo === 'GASTO') && !cuentaElegida?.credito;
+  const usaMedio = (esPago || tipo === 'GASTO') && !cuentaElegida?.credito;
+  // Desde una cuenta de efectivo el medio es efectivo: no se pregunta.
+  const enEfectivo = cuentaElegida && 'tipo' in cuentaElegida && cuentaElegida.tipo === 'EFECTIVO';
+  const conMedio = usaMedio && !enEfectivo;
 
   const categorias = esPago ? [] : opciones.categorias[tipo];
   const categoria =
@@ -139,7 +148,7 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
   const valido = monto > 0 && (esPago ? deuda !== undefined : categoria !== null);
 
   const guardar = () => {
-    const medioPago = conMedio ? MEDIOS[medio].valor : null;
+    const medioPago = !usaMedio ? null : enEfectivo ? 'EFECTIVO' : MEDIOS[medio].valor;
     try {
       if (esPago) {
         if (!deuda) return;
@@ -242,22 +251,6 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
           valor={fecha}
           onChange={setFecha}
         />
-        <View className="flex-row flex-wrap justify-center gap-1.5">
-          {esPago ? null : (
-            <Chip
-              etiqueta={cuentaElegida?.nombre ?? 'Quincena'}
-              Icono={Wallet}
-              onPress={() => setCuenta((cuenta + 1) % Math.max(cuentas.length, 1))}
-            />
-          )}
-          {conMedio && !esPago ? (
-            <Chip
-              etiqueta={MEDIOS[medio].etiqueta}
-              Icono={CreditCard}
-              onPress={() => setMedio((medio + 1) % MEDIOS.length)}
-            />
-          ) : null}
-        </View>
 
         {esPago && opciones.deudas.length === 0 ? (
           <Text className="text-center font-body text-[13px] text-text-muted">
@@ -294,9 +287,9 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
           </View>
         ) : null}
 
-        {esPago && deuda ? (
+        {!esPago || deuda ? (
           <View className="gap-3">
-            <Fila titulo="¿De dónde sale la plata?">
+            <Fila titulo={ORIGEN[tipo]}>
               {cuentas.map((c, i) => (
                 <Chip
                   key={c.id}
@@ -317,11 +310,11 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
                   />
                 ))}
               </Fila>
-            ) : (
+            ) : cuentaElegida?.credito ? (
               <Text className="font-body text-[12px] text-text-muted">
                 Queda como compra en la tarjeta y no toca tu quincena.
               </Text>
-            )}
+            ) : null}
           </View>
         ) : null}
 

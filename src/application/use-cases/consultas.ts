@@ -35,7 +35,7 @@ export type OpcionesRegistro = {
   /** Primer día que se puede elegir: el inicio de la quincena abierta. */
   readonly fechaMinima: Fecha;
   /** La bolsa Quincena va primero: es la cuenta por defecto. */
-  readonly cuentas: readonly { id: string; nombre: string }[];
+  readonly cuentas: readonly { id: string; nombre: string; tipo: TipoCuenta }[];
   readonly categorias: Readonly<Record<TipoCategoria, readonly Categoria[]>>;
   readonly masUsada: Readonly<Record<TipoCategoria, string | null>>;
   /** Deudas activas, para la pestaña Pago. */
@@ -180,7 +180,7 @@ export function crearConsultas(dependencias: Dependencias) {
         const cuentas = r.cuentas
           .listar()
           .sort((a, b) => Number(b.tipo === 'QUINCENA') - Number(a.tipo === 'QUINCENA'))
-          .map(({ id, nombre }) => ({ id, nombre }));
+          .map(({ id, nombre, tipo }) => ({ id, nombre, tipo }));
         const activas = r.deudas.listar().filter((d) => d.estado === 'ACTIVA' && !d.archivada);
         return {
           hoy: reloj.hoy(),
