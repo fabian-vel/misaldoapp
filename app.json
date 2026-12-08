@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "MiSaldo+",
-    "slug": "misaldo",
+    "slug": "misaldoapp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -36,11 +36,27 @@
       ],
       "expo-sqlite",
       "expo-sharing",
-      ["expo-notifications", { "color": "#CDFF4F" }]
+      [
+        "expo-notifications",
+        {
+          "color": "#CDFF4F"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "1e92c145-2db4-4e20-a88a-636a6bb34e04"
+      }
+    },
+    "owner": "fabianvels-team"
   }
 }
