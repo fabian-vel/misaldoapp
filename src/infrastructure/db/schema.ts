@@ -134,6 +134,8 @@ export const deuda = sqliteTable('deuda', {
     onDelete: 'set null',
   }),
   estado: text('estado', { enum: ESTADOS_DEUDA }).notNull().default('ACTIVA'),
+  refinanciadaEn: text('refinanciada_en'),
+  archivada: booleano('archivada').notNull().default(false),
   creadoEn: text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
 });

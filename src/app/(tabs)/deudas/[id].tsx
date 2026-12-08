@@ -59,6 +59,30 @@ export default function DetalleDeudaScreen() {
       ],
     );
 
+  const quitar = (archivar: boolean) =>
+    Alert.alert(
+      archivar ? '¿Archivar esta deuda?' : '¿Eliminar esta deuda?',
+      archivar
+        ? 'Se oculta de tus deudas y se apagan sus avisos. Su historial se conserva.'
+        : 'Se borra con su cuota programada. No tiene movimientos.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: archivar ? 'Archivar' : 'Eliminar',
+          style: 'destructive',
+          onPress: () => {
+            try {
+              if (archivar) casos().deudas.archivarDeuda(detalle.id);
+              else casos().deudas.eliminarDeuda(detalle.id);
+              router.back();
+            } catch (error) {
+              mostrarError(error);
+            }
+          },
+        },
+      ],
+    );
+
   return (
     <Screen
       titulo={detalle.nombre}
@@ -75,6 +99,9 @@ export default function DetalleDeudaScreen() {
         onDeshacer={deshacer}
         onPagar={() => router.push({ pathname: '/registro', params: { pagar: detalle.id } })}
         onComprar={() => router.push({ pathname: '/registro', params: { tarjeta: detalle.id } })}
+        onEditar={(cambios) => ejecutar(() => casos().deudas.editarDeuda(detalle.id, cambios))}
+        onEliminar={() => quitar(false)}
+        onArchivar={() => quitar(true)}
       />
     </Screen>
   );

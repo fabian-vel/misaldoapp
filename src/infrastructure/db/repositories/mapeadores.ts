@@ -49,6 +49,7 @@ export const aDeuda = (fila: typeof deuda.$inferSelect): Deuda => ({
   saldoAlRegistrar: crearDinero(fila.saldoAlRegistrar),
   cuota: fila.cuota === null ? null : crearMonto(fila.cuota),
   fechaInicio: crearFecha(fila.fechaInicio),
+  refinanciadaEn: fila.refinanciadaEn === null ? null : crearFecha(fila.refinanciadaEn),
 });
 
 const reglaDanada = (id: string) =>

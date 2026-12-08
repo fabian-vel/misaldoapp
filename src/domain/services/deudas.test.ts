@@ -21,6 +21,8 @@ const deuda = (cambios: Partial<Deuda> = {}): Deuda => ({
   fechaInicio: crearFecha('2026-10-01'),
   reglaId: null,
   estado: 'ACTIVA',
+  refinanciadaEn: null,
+  archivada: false,
   creadoEn: 'x',
   actualizadoEn: 'x',
   ...cambios,

@@ -2,7 +2,7 @@ import { Bell } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import type { DetalleDeuda, MovimientoDeuda } from '@/application/use-cases/deudas';
+import type { DetalleDeuda, EdicionDeuda, MovimientoDeuda } from '@/application/use-cases/deudas';
 import { formatearDinero } from '@/domain/value-objects/dinero';
 import type { Fecha } from '@/domain/value-objects/fecha';
 import { Amount } from '@/ui/components/Amount';
@@ -15,6 +15,7 @@ import { ProgressRing } from '@/ui/components/ProgressRing';
 import { formatearFechaCorta, formatearFechaRelativa } from '@/ui/formato';
 import { colores } from '@/ui/theme/tokens';
 
+import { EditarDeuda } from './EditarDeuda';
 import { porcentaje } from './ListaDeudas';
 
 const AVISOS = [
@@ -60,6 +61,10 @@ type Props = {
   onDeshacer: (movimiento: MovimientoDeuda) => void;
   onPagar: () => void;
   onComprar: () => void;
+  onEditar: (cambios: EdicionDeuda) => void;
+  /** Sin movimientos se elimina; con historial se archiva. */
+  onEliminar: () => void;
+  onArchivar: () => void;
 };
 
 export function DetalleDeudaVista({
@@ -70,8 +75,12 @@ export function DetalleDeudaVista({
   onDeshacer,
   onPagar,
   onComprar,
+  onEditar,
+  onEliminar,
+  onArchivar,
 }: Props) {
   const [ajustando, setAjustando] = useState(false);
+  const [editando, setEditando] = useState(false);
   const [saldoReal, setSaldoReal] = useState('');
   const { recordatorio } = detalle;
   const esTarjeta = detalle.tipo === 'TARJETA_CREDITO';
@@ -102,6 +111,31 @@ export function DetalleDeudaVista({
             valor={detalle.cuotasRestantes === null ? '—' : String(detalle.cuotasRestantes)}
           />
         </View>
+
+        {detalle.refinanciadaEn ? (
+          <Text className="font-body text-[12px] text-text-muted">
+            Refinanciada el {formatearFechaCorta(detalle.refinanciadaEn)}
+          </Text>
+        ) : null}
+
+        {editando ? (
+          <EditarDeuda
+            detalle={detalle}
+            onGuardar={(cambios) => {
+              onEditar(cambios);
+              setEditando(false);
+            }}
+            onCancelar={() => setEditando(false)}
+          />
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setEditando(true)}
+            className="min-h-11 justify-center"
+          >
+            <Text className="font-body-medium text-[13px] text-text underline">Editar deuda</Text>
+          </Pressable>
+        )}
 
         {recordatorio ? (
           <Card className="gap-3.5">
@@ -212,6 +246,16 @@ export function DetalleDeudaVista({
             </Text>
           ) : null}
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={detalle.historial.length === 0 ? onEliminar : onArchivar}
+          className="min-h-11 justify-center"
+        >
+          <Text className="font-body text-[13px] text-text-muted underline">
+            {detalle.historial.length === 0 ? 'Eliminar deuda' : 'Archivar deuda'}
+          </Text>
+        </Pressable>
       </ScrollView>
 
       <View className="gap-2 pb-6">

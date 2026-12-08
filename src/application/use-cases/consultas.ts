@@ -162,7 +162,7 @@ export function crearConsultas(dependencias: Dependencias) {
           .listar()
           .sort((a, b) => Number(b.tipo === 'QUINCENA') - Number(a.tipo === 'QUINCENA'))
           .map(({ id, nombre }) => ({ id, nombre }));
-        const activas = r.deudas.listar().filter((d) => d.estado === 'ACTIVA');
+        const activas = r.deudas.listar().filter((d) => d.estado === 'ACTIVA' && !d.archivada);
         return {
           hoy: reloj.hoy(),
           fechaMinima: fechaMinimaRegistro(r, reloj.hoy()),

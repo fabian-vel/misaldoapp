@@ -15,6 +15,7 @@ const resumida = (id: string, cambios: Partial<DeudaResumida> = {}): DeudaResumi
   acreedor: null,
   tipo: 'PRESTAMO',
   estado: 'ACTIVA',
+  refinanciadaEn: null,
   saldo: crearDinero(8630000),
   montoInicial: crearDinero(15000000),
   cuota: crearMonto(610000),
@@ -136,6 +137,7 @@ describe('DetalleDeudaVista', () => {
         monto: crearMonto(610000),
       },
     }),
+    diaPago: 5,
     recordatorio: { activo: true, diasAntes: 1, hora: '08:00' },
     historial: [
       {
@@ -156,6 +158,9 @@ describe('DetalleDeudaVista', () => {
     onDeshacer: jest.fn(),
     onPagar: jest.fn(),
     onComprar: jest.fn(),
+    onEditar: jest.fn(),
+    onEliminar: jest.fn(),
+    onArchivar: jest.fn(),
   });
 
   test('muestra saldo, cuotas e historial y responde a las acciones', async () => {
@@ -188,5 +193,50 @@ describe('DetalleDeudaVista', () => {
     expect(c.onAjustar).toHaveBeenCalledWith(8500000);
     await fireEvent.press(screen.getByRole('button', { name: 'Registrar compra' }));
     expect(c.onComprar).toHaveBeenCalled();
+  });
+
+  test('edita nombre y día; la cuota solo cambia al marcarla refinanciada', async () => {
+    const c = callbacks();
+    await render(<DetalleDeudaVista detalle={detalle} hoy={hoy} {...c} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Editar deuda' }));
+    expect(screen.queryByLabelText('Nueva cuota')).toBeNull();
+    expect(screen.getByDisplayValue('5')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Moto AKT');
+    await fireEvent.changeText(screen.getByLabelText('Día de pago'), '20');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar cambios' }));
+    expect(c.onEditar).toHaveBeenLastCalledWith({
+      nombre: 'Moto AKT',
+      acreedor: null,
+      diaPago: 20,
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Editar deuda' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Refinanciada' }));
+    const guardar = screen.getByRole('button', { name: 'Guardar cambios' });
+    expect(guardar).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText('Nueva cuota'), '500000');
+    await fireEvent.press(guardar);
+    expect(c.onEditar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ diaPago: 5, cuotaRefinanciada: 500000 }),
+    );
+  });
+
+  test('con historial ofrece archivar; sin historial, eliminar', async () => {
+    const c = callbacks();
+    const { rerender } = await render(
+      <DetalleDeudaVista
+        detalle={{ ...detalle, refinanciadaEn: crearFecha('2026-11-20') }}
+        hoy={hoy}
+        {...c}
+      />,
+    );
+    expect(screen.getByText('Refinanciada el 20 nov')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Archivar deuda' }));
+    expect(c.onArchivar).toHaveBeenCalled();
+
+    await rerender(<DetalleDeudaVista detalle={{ ...detalle, historial: [] }} hoy={hoy} {...c} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Eliminar deuda' }));
+    expect(c.onEliminar).toHaveBeenCalled();
   });
 });

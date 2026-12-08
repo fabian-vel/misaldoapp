@@ -130,6 +130,9 @@ const esquema = z.object({
         fechaInicio: fecha,
         reglaId: opcional,
         estado: z.enum(ESTADOS_DEUDA),
+        // Agregados después de la versión 1: los backups anteriores no los traen.
+        refinanciadaEn: fecha.nullable().default(null),
+        archivada: z.boolean().default(false),
         creadoEn: texto,
         actualizadoEn: texto,
       }),

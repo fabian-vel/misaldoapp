@@ -2,7 +2,7 @@ import type { Deuda, EstadoDeuda, TipoDeuda } from '../../domain/entities/deuda'
 import type { MedioPago, Movimiento, TipoMovimiento } from '../../domain/entities/movimiento';
 import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { Repositorios } from '../../domain/ports/repositorios';
-import type { DiaMes } from '../../domain/services/calculadora-recurrencias';
+import type { DiaMes, ReglaFechas } from '../../domain/services/calculadora-recurrencias';
 import {
   cuotasRestantes,
   efectoEnDeuda,
@@ -16,7 +16,12 @@ import {
   sumarDinero,
   type Dinero,
 } from '../../domain/value-objects/dinero';
-import { crearFecha, type Fecha } from '../../domain/value-objects/fecha';
+import {
+  crearFecha,
+  sumarDias,
+  ultimoDiaDelMes,
+  type Fecha,
+} from '../../domain/value-objects/fecha';
 import { categoriaDeTipo, cuentaActiva, horaAvisos, type Dependencias } from './dependencias';
 import { crearCasosQuincena, validarFechaRegistro } from './quincena';
 
@@ -31,6 +36,15 @@ export type EntradaDeuda = {
   readonly cuota?: number | null;
   /** Con cuota y día se programa la cuota mensual. */
   readonly diaPago?: DiaMes | null;
+};
+
+export type EdicionDeuda = {
+  readonly nombre: string;
+  readonly acreedor?: string | null;
+  /** Solo si tiene cuota programada. */
+  readonly diaPago?: DiaMes;
+  /** Nueva cuota: solo al marcarla como refinanciada. Aplica a las cuotas pendientes desde hoy. */
+  readonly cuotaRefinanciada?: number;
 };
 
 export type EntradaPagoDeuda = {
@@ -59,6 +73,7 @@ export type DeudaResumida = {
   readonly acreedor: string | null;
   readonly tipo: TipoDeuda;
   readonly estado: EstadoDeuda;
+  readonly refinanciadaEn: Fecha | null;
   readonly saldo: Dinero;
   readonly montoInicial: Dinero;
   readonly cuota: Dinero | null;
@@ -79,6 +94,8 @@ export type MovimientoDeuda = {
 };
 
 export type DetalleDeuda = DeudaResumida & {
+  /** Día de la cuota programada; null si no tiene. */
+  readonly diaPago: DiaMes | null;
   readonly recordatorio: { activo: boolean; diasAntes: number; hora: string } | null;
   /** Del más nuevo al más antiguo. */
   readonly historial: readonly MovimientoDeuda[];
@@ -99,6 +116,12 @@ function deudaExistente(r: Repositorios, id: string): Deuda {
   return deuda;
 }
 
+function deudaVigente(r: Repositorios, id: string): Deuda {
+  const deuda = deudaExistente(r, id);
+  if (deuda.archivada) throw invalida('La deuda está archivada');
+  return deuda;
+}
+
 /** Recalcula el estado; al saldarla apaga su cuota y quita las pendientes, al reabrirla la enciende. */
 function actualizarEstado(r: Repositorios, deudaId: string, ahora: string): void {
   const deuda = deudaExistente(r, deudaId);
@@ -106,7 +129,7 @@ function actualizarEstado(r: Repositorios, deudaId: string, ahora: string): void
   if (estado !== deuda.estado) r.deudas.guardar({ ...deuda, estado, actualizadoEn: ahora });
   const regla = deuda.reglaId ? r.reglas.obtener(deuda.reglaId) : null;
   if (!regla) return;
-  const activa = estado === 'ACTIVA';
+  const activa = estado === 'ACTIVA' && !deuda.archivada;
   if (regla.activa !== activa) r.reglas.guardar({ ...regla, activa, actualizadoEn: ahora });
   if (!activa) {
     r.ocurrencias
@@ -127,6 +150,7 @@ function resumir(r: Repositorios, deuda: Deuda): DeudaResumida {
     acreedor: deuda.acreedor,
     tipo: deuda.tipo,
     estado: deuda.estado,
+    refinanciadaEn: deuda.refinanciadaEn,
     saldo,
     montoInicial: deuda.montoInicial,
     cuota: deuda.cuota,
@@ -188,6 +212,8 @@ export function crearCasosDeudas(dependencias: Dependencias) {
           fechaInicio: hoy,
           reglaId: null,
           estado: 'ACTIVA',
+          refinanciadaEn: null,
+          archivada: false,
           creadoEn: ahora,
           actualizadoEn: ahora,
         };
@@ -220,9 +246,90 @@ export function crearCasosDeudas(dependencias: Dependencias) {
       return deuda;
     },
 
+    /** Nombre, acreedor y día de pago; la cuota solo cambia si se refinancia. El saldo se ajusta aparte. */
+    editarDeuda: (deudaId: string, cambios: EdicionDeuda): Deuda => {
+      const editada = unidad.ejecutar((r) => {
+        const deuda = deudaVigente(r, deudaId);
+        const nombre = cambios.nombre.trim();
+        if (!nombre) throw invalida('La deuda necesita un nombre');
+        const ahora = reloj.ahora();
+        const hoy = reloj.hoy();
+        const refinancia = cambios.cuotaRefinanciada != null;
+        const cuota = refinancia ? crearMonto(cambios.cuotaRefinanciada ?? 0) : deuda.cuota;
+        const nueva: Deuda = {
+          ...deuda,
+          nombre,
+          acreedor: cambios.acreedor?.trim() || null,
+          cuota,
+          refinanciadaEn: refinancia ? hoy : deuda.refinanciadaEn,
+          actualizadoEn: ahora,
+        };
+        r.deudas.guardar(nueva);
+
+        const regla = deuda.reglaId ? r.reglas.obtener(deuda.reglaId) : null;
+        if (!regla) {
+          if (cambios.diaPago !== undefined) {
+            throw invalida('Esta deuda no tiene una cuota programada');
+          }
+          return nueva;
+        }
+        const pendientes = r.ocurrencias.listarPendientes().filter((o) => o.reglaId === regla.id);
+        let fechas: ReglaFechas = regla.fechas;
+        if (
+          cambios.diaPago !== undefined &&
+          fechas.frecuencia === 'MENSUAL' &&
+          cambios.diaPago !== fechas.dia
+        ) {
+          validarDia(cambios.diaPago);
+          pendientes.forEach((o) => r.ocurrencias.eliminar(o.id));
+          // Una cuota por mes: las nuevas empiezan el mes siguiente a la última pagada u omitida.
+          const ultima = r.ocurrencias.ultimaFecha(regla.id);
+          fechas = {
+            ...fechas,
+            dia: cambios.diaPago,
+            fechaInicio: ultima ? sumarDias(ultimoDiaDelMes(ultima), 1) : fechas.fechaInicio,
+          };
+        } else if (refinancia && cuota) {
+          pendientes
+            .filter((o) => o.fecha >= hoy)
+            .forEach((o) => r.ocurrencias.guardar({ ...o, monto: cuota }));
+        }
+        r.reglas.guardar({
+          ...regla,
+          nombre,
+          monto: cuota ?? regla.monto,
+          fechas,
+          actualizadoEn: ahora,
+        });
+        return nueva;
+      });
+      quincena.generarOcurrencias();
+      return editada;
+    },
+
+    /** Solo sin movimientos; con historial se archiva. */
+    eliminarDeuda: (deudaId: string): void =>
+      unidad.ejecutar((r) => {
+        const deuda = deudaExistente(r, deudaId);
+        if (r.movimientos.listarPorDeuda(deudaId).length > 0) {
+          throw invalida('Tiene movimientos: archívala para conservar el historial');
+        }
+        if (deuda.reglaId) r.reglas.eliminar(deuda.reglaId);
+        r.deudas.eliminar(deudaId);
+      }),
+
+    /** La oculta de las listas, apaga su cuota y conserva el historial. */
+    archivarDeuda: (deudaId: string): void =>
+      unidad.ejecutar((r) => {
+        const deuda = deudaExistente(r, deudaId);
+        const ahora = reloj.ahora();
+        r.deudas.guardar({ ...deuda, archivada: true, actualizadoEn: ahora });
+        actualizarEstado(r, deudaId, ahora);
+      }),
+
     registrarPagoDeuda: (entrada: EntradaPagoDeuda): Movimiento => {
       const pago = unidad.ejecutar((r) => {
-        const deuda = deudaExistente(r, entrada.deudaId);
+        const deuda = deudaVigente(r, entrada.deudaId);
         const cuentaId = entrada.cuentaId ?? r.cuentas.obtenerBolsa().id;
         cuentaActiva(r, cuentaId);
         const pendientes = r.ocurrencias
@@ -261,7 +368,7 @@ export function crearCasosDeudas(dependencias: Dependencias) {
 
     registrarCompraCredito: (entrada: EntradaCompraCredito): Movimiento =>
       unidad.ejecutar((r) => {
-        const deuda = deudaExistente(r, entrada.deudaId);
+        const deuda = deudaVigente(r, entrada.deudaId);
         if (deuda.tipo !== 'TARJETA_CREDITO') {
           throw invalida('Solo se registran compras en tarjetas de crédito');
         }
@@ -354,7 +461,10 @@ export function crearCasosDeudas(dependencias: Dependencias) {
 
     obtenerResumenDeudas: () =>
       unidad.ejecutar((r) => {
-        const deudas = r.deudas.listar().map((d) => resumir(r, d));
+        const deudas = r.deudas
+          .listar()
+          .filter((d) => !d.archivada)
+          .map((d) => resumir(r, d));
         const activas = deudas.filter((d) => d.estado === 'ACTIVA');
         const original = activas.reduce((t, d) => t + d.montoInicial, 0);
         const pagado = activas.reduce(
@@ -390,6 +500,7 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         const regla = deuda.reglaId ? r.reglas.obtener(deuda.reglaId) : null;
         return {
           ...resumir(r, deuda),
+          diaPago: regla?.fechas.frecuencia === 'MENSUAL' ? regla.fechas.dia : null,
           recordatorio: regla
             ? {
                 activo: regla.recordatorioActivo,

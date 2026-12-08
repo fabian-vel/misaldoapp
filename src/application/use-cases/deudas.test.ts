@@ -282,3 +282,86 @@ test('el resumen suma lo que debes y lo que has pagado', () => {
   expect(resumen.deudas.at(-1)?.estado).toBe('SALDADA');
   expect(resumen.deudas.find((d) => d.id === visa.id)?.cuotasRestantes).toBeNull();
 });
+
+describe('editar, refinanciar, eliminar y archivar', () => {
+  const pendientesDe = (reglaId: string | null) =>
+    p.entorno.repos.ocurrencias.listarPendientes().filter((o) => o.reglaId === reglaId);
+
+  test('edita nombre y acreedor sin tocar la cuota ni el recordatorio', () => {
+    const deuda = moto();
+    p.deudas.editarDeuda(deuda.id, { nombre: ' Moto AKT ', acreedor: '' });
+    const detalle = p.deudas.obtenerDetalleDeuda(deuda.id);
+    expect(detalle).toMatchObject({
+      nombre: 'Moto AKT',
+      acreedor: null,
+      cuota: 610000,
+      refinanciadaEn: null,
+      diaPago: 5,
+      recordatorio: { activo: true, diasAntes: 1 },
+    });
+    expect(p.entorno.repos.reglas.obtener(deuda.reglaId ?? '')?.nombre).toBe('Moto AKT');
+  });
+
+  test('cambiar el día rehace las cuotas pendientes desde el mes siguiente a la pagada', () => {
+    const deuda = moto();
+    p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 610000 }); // paga la del 5 dic
+    p.deudas.editarDeuda(deuda.id, { nombre: 'Préstamo moto', diaPago: 20 });
+    expect(pendientesDe(deuda.reglaId).map((o) => o.fecha)).toEqual(['2027-01-20']);
+    expect(p.deudas.obtenerDetalleDeuda(deuda.id).diaPago).toBe(20);
+  });
+
+  test('sin pagos, el nuevo día aplica desde ya', () => {
+    const deuda = moto();
+    p.deudas.editarDeuda(deuda.id, { nombre: 'Préstamo moto', diaPago: 'ULTIMO' });
+    expect(pendientesDe(deuda.reglaId).map((o) => o.fecha)).toEqual(['2026-11-30', '2026-12-31']);
+  });
+
+  test('refinanciar cambia la cuota de las pendientes y deja la marca', () => {
+    const deuda = moto();
+    p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 610000 });
+    p.deudas.editarDeuda(deuda.id, { nombre: 'Préstamo moto', cuotaRefinanciada: 500000 });
+    const detalle = p.deudas.obtenerDetalleDeuda(deuda.id);
+    expect(detalle).toMatchObject({
+      cuota: 500000,
+      refinanciadaEn: '2026-11-22',
+      cuotasRestantes: 18,
+    });
+    expect(detalle.historial[0].monto).toBe(610000);
+    expect(pendientesDe(deuda.reglaId).every((o) => o.monto === 500000)).toBe(true);
+    expect(p.entorno.repos.reglas.obtener(deuda.reglaId ?? '')?.monto).toBe(500000);
+  });
+
+  test('no cambia el día de una deuda sin cuota programada', () => {
+    const deuda = p.deudas.crearDeuda({ nombre: 'Tío', tipo: 'OTRA', saldoActual: 300000 });
+    expect(codigoDe(() => p.deudas.editarDeuda(deuda.id, { nombre: 'Tío', diaPago: 5 }))).toBe(
+      'DEUDA_INVALIDA',
+    );
+  });
+
+  test('elimina una deuda sin movimientos junto con su cuota', () => {
+    const deuda = moto();
+    p.deudas.eliminarDeuda(deuda.id);
+    expect(p.entorno.repos.deudas.obtener(deuda.id)).toBeNull();
+    expect(p.entorno.repos.reglas.obtener(deuda.reglaId ?? '')).toBeNull();
+    expect(pendientesDe(deuda.reglaId)).toHaveLength(0);
+  });
+
+  test('con movimientos no se elimina: se archiva y conserva el historial', () => {
+    const deuda = moto();
+    const pago = p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 610000 });
+    expect(codigoDe(() => p.deudas.eliminarDeuda(deuda.id))).toBe('DEUDA_INVALIDA');
+
+    p.deudas.archivarDeuda(deuda.id);
+    expect(p.deudas.obtenerResumenDeudas().deudas).toHaveLength(0);
+    expect(pendientesDe(deuda.reglaId)).toHaveLength(0);
+    expect(p.deudas.obtenerDetalleDeuda(deuda.id).historial).toHaveLength(1);
+    expect(codigoDe(() => p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 1000 }))).toBe(
+      'DEUDA_INVALIDA',
+    );
+
+    // Deshacer un pago de una deuda archivada no le devuelve la cuota.
+    p.deudas.eliminarMovimientoDeuda(pago.id);
+    expect(pendientesDe(deuda.reglaId)).toHaveLength(0);
+    expect(codigoDe(() => p.deudas.editarDeuda(deuda.id, { nombre: 'x' }))).toBe('DEUDA_INVALIDA');
+  });
+});

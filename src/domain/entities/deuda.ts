@@ -21,6 +21,10 @@ export type Deuda = {
   /** Regla de la cuota programada, si tiene. */
   readonly reglaId: string | null;
   readonly estado: EstadoDeuda;
+  /** Día en que se cambió la cuota por una refinanciación; null si nunca. */
+  readonly refinanciadaEn: Fecha | null;
+  /** Oculta de las listas; conserva su historial. */
+  readonly archivada: boolean;
   readonly creadoEn: string;
   readonly actualizadoEn: string;
 };

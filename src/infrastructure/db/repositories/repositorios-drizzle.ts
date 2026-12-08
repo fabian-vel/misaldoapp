@@ -130,6 +130,9 @@ export function crearRepositorios(db: BaseDatos): Repositorios {
       },
       listar: () =>
         db.select().from(deuda).orderBy(asc(deuda.creadoEn), asc(deuda.nombre)).all().map(aDeuda),
+      eliminar: (id) => {
+        db.delete(deuda).where(eq(deuda.id, id)).run();
+      },
     },
 
     reglas: {
@@ -143,6 +146,10 @@ export function crearRepositorios(db: BaseDatos): Repositorios {
       obtener: (id) => {
         const fila = db.select().from(reglaRecurrencia).where(eq(reglaRecurrencia.id, id)).get();
         return fila ? aRegla(fila) : null;
+      },
+      eliminar: (id) => {
+        db.delete(ocurrencia).where(eq(ocurrencia.reglaId, id)).run();
+        db.delete(reglaRecurrencia).where(eq(reglaRecurrencia.id, id)).run();
       },
       listarActivas: () =>
         db

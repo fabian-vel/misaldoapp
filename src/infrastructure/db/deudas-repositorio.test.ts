@@ -22,6 +22,8 @@ const deuda = (id: string, cambios: Partial<Deuda> = {}): Deuda => ({
   fechaInicio: crearFecha('2026-11-01'),
   reglaId: null,
   estado: 'ACTIVA',
+  refinanciadaEn: null,
+  archivada: false,
   creadoEn: `2026-11-0${id.length}T00:00:00.000Z`,
   actualizadoEn: 'x',
   ...cambios,
@@ -101,4 +103,12 @@ test('elimina una ocurrencia', () => {
   ]);
   entorno.repos.ocurrencias.eliminar('o');
   expect(entorno.repos.ocurrencias.obtener('o')).toBeNull();
+});
+
+test('guarda la refinanciación y el archivo, y elimina una deuda', () => {
+  const refinanciada = deuda('a', { refinanciadaEn: crearFecha('2026-11-20'), archivada: true });
+  entorno.repos.deudas.guardar(refinanciada);
+  expect(entorno.repos.deudas.obtener('a')).toEqual(refinanciada);
+  entorno.repos.deudas.eliminar('a');
+  expect(entorno.repos.deudas.obtener('a')).toBeNull();
 });

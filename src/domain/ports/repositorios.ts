@@ -38,12 +38,15 @@ export interface DeudaRepositorio {
   obtener(id: string): Deuda | null;
   /** Todas, activas y saldadas, en orden de creación. */
   listar(): Deuda[];
+  eliminar(id: string): void;
 }
 
 export interface ReglaRepositorio {
   guardar(regla: ReglaRecurrencia): void;
   obtener(id: string): ReglaRecurrencia | null;
   listarActivas(): ReglaRecurrencia[];
+  /** Borra la regla junto con sus ocurrencias. */
+  eliminar(id: string): void;
 }
 
 export interface OcurrenciaRepositorio {

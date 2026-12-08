@@ -19,9 +19,9 @@ const TIPOS: { valor: TipoDeuda; etiqueta: string }[] = [
   { valor: 'OTRA', etiqueta: 'Otra' },
 ];
 
-const soloDigitos = (texto: string, max: number) => texto.replace(/\D/g, '').slice(0, max);
+export const soloDigitos = (texto: string, max: number) => texto.replace(/\D/g, '').slice(0, max);
 
-function CampoTexto(props: {
+export function CampoTexto(props: {
   etiqueta: string;
   valor: string;
   onChange: (valor: string) => void;
