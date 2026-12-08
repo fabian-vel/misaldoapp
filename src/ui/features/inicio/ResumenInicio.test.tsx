@@ -167,7 +167,7 @@ test('ofrece confirmar la quincena cuando ya llegó', async () => {
     />,
   );
   expect(screen.getByText('¿Ya te llegó la quincena del 30 nov?')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Confirmar quincena · $ 3.200.000' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Ya me pagaron · $ 3.200.000' }));
   expect(onConfirmar).toHaveBeenCalled();
 });
 

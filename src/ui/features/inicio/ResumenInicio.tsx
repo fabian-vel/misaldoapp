@@ -84,7 +84,7 @@ export function ResumenInicio({
             ¿Ya te llegó la quincena del {formatearFechaCorta(porConfirmar.fecha)}?
           </Text>
           <BotonPrincipal
-            etiqueta={`Confirmar quincena · ${formatearDinero(porConfirmar.monto)}`}
+            etiqueta={`Ya me pagaron · ${formatearDinero(porConfirmar.monto)}`}
             onPress={onConfirmar}
           />
         </Card>

@@ -56,6 +56,8 @@ export type EntradaConfirmacion = {
   readonly monto: number;
   readonly fechaReal: string;
   readonly novedades?: readonly Novedad[];
+  /** Motivo si llegó otro valor; el monto cambia solo esta quincena, no la configuración. */
+  readonly nota?: string | null;
 };
 
 export type ConfiguracionSueldo = {
@@ -398,7 +400,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
           tipo: 'INGRESO',
           monto,
           categoriaId: regla.categoriaId,
-          nota: null,
+          nota: entrada.nota?.trim() || null,
           medioPago: medioSueldo(r),
         };
         r.movimientos.guardar(principal);

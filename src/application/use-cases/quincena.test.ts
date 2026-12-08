@@ -177,6 +177,20 @@ describe('confirmarSueldo', () => {
     expect(resumen.disponible).toBe(3330000);
   });
 
+  test('otro valor con motivo cambia solo esa quincena, no el sueldo configurado', () => {
+    entorno.irA('2026-11-15');
+    quincena.confirmarSueldo({
+      ocurrenciaId: pendiente('2026-11-15').id,
+      monto: 2800000,
+      fechaReal: '2026-11-15',
+      nota: '  Me descontaron un día  ',
+    });
+    const [ingreso] = entorno.repos.movimientos.listar();
+    expect(ingreso).toMatchObject({ monto: 2800000, nota: 'Me descontaron un día' });
+    expect(pendiente('2026-11-30').monto).toBe(3200000);
+    expect(quincena.obtenerConfiguracionSueldo().montoQuincena).toBe(3000000);
+  });
+
   test('si una novedad es inválida no guarda nada', () => {
     entorno.irA('2026-11-15');
     const ocurrencia = pendiente('2026-11-15');

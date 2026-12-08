@@ -1,6 +1,6 @@
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type {
@@ -97,6 +97,8 @@ export function FormularioConfirmacion({
   const [categoriaNueva, setCategoriaNueva] = useState<string | null>(null);
   const [montoNuevo, setMontoNuevo] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [otroValor, setOtroValor] = useState(false);
+  const [nota, setNota] = useState('');
 
   const corte = fecha ? previsualizar(fecha) : null;
   const monto = Number(digitos || '0');
@@ -126,6 +128,7 @@ export function FormularioConfirmacion({
         ocurrenciaId: ocurrencia.id,
         monto,
         fechaReal: fecha,
+        nota: otroValor ? nota : null,
         novedades: novedades.map(({ tipo, categoriaId, monto: valor }) => ({
           tipo,
           categoriaId,
@@ -174,7 +177,20 @@ export function FormularioConfirmacion({
             contentContainerClassName="gap-5 py-5"
             showsVerticalScrollIndicator={false}
           >
-            <CampoMonto etiqueta="¿Cuánto te llegó?" digitos={digitos} onChange={setDigitos} />
+            {otroValor ? (
+              <View className="gap-2">
+                <CampoMonto etiqueta="¿Cuánto te llegó?" digitos={digitos} onChange={setDigitos} />
+                <Text className="font-body text-[12px] text-text-muted">
+                  Solo cambia esta quincena; tu sueldo configurado sigue igual.
+                </Text>
+              </View>
+            ) : (
+              <Card grande className="items-center gap-1.5">
+                <Text className="font-body text-[15px] text-text-muted">¿Recibiste</Text>
+                <Amount valor={ocurrencia.monto} tamano="total" />
+                <Text className="font-body text-[15px] text-text-muted">en tu quincena?</Text>
+              </Card>
+            )}
             <Segmented
               etiquetaAccesible="Fecha real del pago"
               valor={fecha}
@@ -185,65 +201,81 @@ export function FormularioConfirmacion({
               }))}
             />
 
-            <View className="gap-3">
-              <Text className="font-body-semibold text-[15px] text-text">Novedades</Text>
-              {novedades.map((n) => (
-                <ListRow
-                  key={n.clave}
-                  titulo={n.nombre}
-                  subtitulo="Toca para quitar"
-                  onPress={() => setNovedades(novedades.filter((x) => x.clave !== n.clave))}
-                  derecha={
-                    <Amount
-                      valor={crearDinero(n.monto)}
-                      signo={n.tipo === 'INGRESO' ? 'ingreso' : 'gasto'}
-                    />
-                  }
+            {otroValor ? (
+              <View className="gap-1.5">
+                <Text className="font-body text-[12px] text-text-muted">Motivo (opcional)</Text>
+                <TextInput
+                  accessibilityLabel="Motivo"
+                  placeholder="Ej. me descontaron un día"
+                  placeholderTextColor={colores.disabled}
+                  value={nota}
+                  onChangeText={setNota}
+                  className="h-12 rounded-tile border border-border bg-bg px-4 font-body text-[15px] text-text"
                 />
-              ))}
-              <Card className="gap-3">
-                <Segmented
-                  etiquetaAccesible="Tipo de novedad"
-                  valor={tipoNueva}
-                  onChange={(tipo) => {
-                    setTipoNueva(tipo);
-                    setCategoriaNueva(null);
-                  }}
-                  opciones={[
-                    { valor: 'INGRESO', etiqueta: 'Ingreso extra' },
-                    { valor: 'DESCUENTO', etiqueta: 'Descuento' },
-                  ]}
-                />
-                <View className="flex-row flex-wrap gap-1.5">
-                  {listaNueva.map((c) => (
-                    <Chip
-                      key={c.id}
-                      etiqueta={c.nombre}
-                      seleccionado={c.id === elegidaNueva?.id}
-                      onPress={() => setCategoriaNueva(c.id)}
-                    />
-                  ))}
-                </View>
-                <CampoMonto
-                  etiqueta="Valor de la novedad"
-                  digitos={montoNuevo}
-                  onChange={setMontoNuevo}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !montoNuevo }}
-                  disabled={!montoNuevo}
-                  onPress={agregar}
-                  className="h-11 items-center justify-center rounded-tile border border-border"
-                >
-                  <Text
-                    className={`font-body-semibold text-[14px] ${montoNuevo ? 'text-text' : 'text-text-dim'}`}
+              </View>
+            ) : null}
+
+            {otroValor ? (
+              <View className="gap-3">
+                <Text className="font-body-semibold text-[15px] text-text">Novedades</Text>
+                {novedades.map((n) => (
+                  <ListRow
+                    key={n.clave}
+                    titulo={n.nombre}
+                    subtitulo="Toca para quitar"
+                    onPress={() => setNovedades(novedades.filter((x) => x.clave !== n.clave))}
+                    derecha={
+                      <Amount
+                        valor={crearDinero(n.monto)}
+                        signo={n.tipo === 'INGRESO' ? 'ingreso' : 'gasto'}
+                      />
+                    }
+                  />
+                ))}
+                <Card className="gap-3">
+                  <Segmented
+                    etiquetaAccesible="Tipo de novedad"
+                    valor={tipoNueva}
+                    onChange={(tipo) => {
+                      setTipoNueva(tipo);
+                      setCategoriaNueva(null);
+                    }}
+                    opciones={[
+                      { valor: 'INGRESO', etiqueta: 'Ingreso extra' },
+                      { valor: 'DESCUENTO', etiqueta: 'Descuento' },
+                    ]}
+                  />
+                  <View className="flex-row flex-wrap gap-1.5">
+                    {listaNueva.map((c) => (
+                      <Chip
+                        key={c.id}
+                        etiqueta={c.nombre}
+                        seleccionado={c.id === elegidaNueva?.id}
+                        onPress={() => setCategoriaNueva(c.id)}
+                      />
+                    ))}
+                  </View>
+                  <CampoMonto
+                    etiqueta="Valor de la novedad"
+                    digitos={montoNuevo}
+                    onChange={setMontoNuevo}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: !montoNuevo }}
+                    disabled={!montoNuevo}
+                    onPress={agregar}
+                    className="h-11 items-center justify-center rounded-tile border border-border"
                   >
-                    Agregar novedad
-                  </Text>
-                </Pressable>
-              </Card>
-            </View>
+                    <Text
+                      className={`font-body-semibold text-[14px] ${montoNuevo ? 'text-text' : 'text-text-dim'}`}
+                    >
+                      Agregar novedad
+                    </Text>
+                  </Pressable>
+                </Card>
+              </View>
+            ) : null}
 
             {corte ? <ResumenCorte corte={corte} /> : null}
           </ScrollView>
@@ -258,11 +290,24 @@ export function FormularioConfirmacion({
               </Text>
             ) : null}
             {error ? <Text className="font-body text-[13px] text-text">{error}</Text> : null}
-            <BotonPrincipal
-              etiqueta={corte ? 'Confirmar y hacer corte' : 'Confirmar quincena'}
-              onPress={confirmar}
-              deshabilitado={monto <= 0}
-            />
+            {otroValor ? (
+              <BotonPrincipal
+                etiqueta={corte ? 'Confirmar y hacer corte' : 'Confirmar quincena'}
+                onPress={confirmar}
+                deshabilitado={monto <= 0}
+              />
+            ) : (
+              <>
+                <BotonPrincipal etiqueta="Sí, confirmar" onPress={confirmar} />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setOtroValor(true)}
+                  className="h-12 items-center justify-center rounded-tile border border-border"
+                >
+                  <Text className="font-body-semibold text-[14px] text-text">No, otro valor</Text>
+                </Pressable>
+              </>
+            )}
           </View>
         </>
       )}

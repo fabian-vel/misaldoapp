@@ -116,6 +116,22 @@ export function VistaQuincena({
             ) : null}
           </Card>
 
+          <Pressable
+            accessibilityRole="button"
+            onPress={onConfirmar}
+            className={`h-12 items-center justify-center rounded-tile border ${
+              datos.sueldoConfirmable ? 'border-accent' : 'border-border'
+            }`}
+          >
+            <Text
+              className={`font-body-semibold text-[14px] ${
+                datos.sueldoConfirmable ? 'text-accent' : 'text-text'
+              }`}
+            >
+              Ya me pagaron
+            </Text>
+          </Pressable>
+
           <View className="gap-1.5">
             <Text className="font-body-semibold text-[16px] text-text">Calendario de pagos</Text>
             {datos.calendario.length === 0 ? (

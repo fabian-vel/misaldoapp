@@ -58,8 +58,10 @@ describe('FormularioConfirmacion', () => {
         onCerrar={jest.fn()}
       />,
     );
-    expect(screen.getByDisplayValue('$ 3.000.000')).toBeTruthy();
     expect(screen.getByText('$ 1.286.600')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'No, otro valor' }));
+    expect(screen.getByDisplayValue('$ 3.000.000')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Motivo'), 'Bono de fin de año');
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Llegó el 29 nov' }));
     expect(previsualizar).toHaveBeenLastCalledWith('2026-11-29');
@@ -77,10 +79,33 @@ describe('FormularioConfirmacion', () => {
       ocurrenciaId: 'o30',
       monto: 3000000,
       fechaReal: '2026-11-29',
+      nota: 'Bono de fin de año',
       novedades: [
         { tipo: 'INGRESO', categoriaId: 'bono', monto: 250000 },
         { tipo: 'DESCUENTO', categoriaId: 'libranza', monto: 100000 },
       ],
+    });
+  });
+
+  test('si recibió lo esperado, confirma con un solo toque', async () => {
+    const onConfirmar = jest.fn();
+    await render(
+      <FormularioConfirmacion
+        preparacion={preparacion}
+        categorias={categorias}
+        previsualizar={() => corte}
+        onConfirmar={onConfirmar}
+        onCerrar={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('$ 3.000.000')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sí, confirmar' }));
+    expect(onConfirmar).toHaveBeenCalledWith({
+      ocurrenciaId: 'o30',
+      monto: 3000000,
+      fechaReal: '2026-11-30',
+      nota: null,
+      novedades: [],
     });
   });
 
@@ -94,6 +119,7 @@ describe('FormularioConfirmacion', () => {
         onCerrar={jest.fn()}
       />,
     );
+    await fireEvent.press(screen.getByRole('button', { name: 'No, otro valor' }));
     expect(screen.getByRole('button', { name: 'Confirmar quincena' })).toBeTruthy();
     expect(screen.queryByText('Corte de la quincena que termina')).toBeNull();
   });
@@ -148,6 +174,7 @@ describe('VistaQuincena', () => {
     const onDeshacer = jest.fn();
     const onPasarSobrante = jest.fn();
     const onMarcar = jest.fn();
+    const onConfirmar = jest.fn();
     await render(
       <VistaQuincena
         datos={datos}
@@ -155,7 +182,7 @@ describe('VistaQuincena', () => {
         corte={null}
         onSeleccionar={jest.fn()}
         onPasarSobrante={onPasarSobrante}
-        onConfirmar={jest.fn()}
+        onConfirmar={onConfirmar}
         onDeshacer={onDeshacer}
         onMarcar={onMarcar}
         onDesmarcar={jest.fn()}
@@ -170,6 +197,8 @@ describe('VistaQuincena', () => {
     expect(screen.getByText('+ $ 3.200.000')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Pasar sobrante a una cuenta' }));
     expect(onPasarSobrante).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ya me pagaron' }));
+    expect(onConfirmar).toHaveBeenCalled();
     await fireEvent.press(
       screen.getByRole('button', { name: 'Deshacer la confirmación del sueldo del 15 nov' }),
     );
