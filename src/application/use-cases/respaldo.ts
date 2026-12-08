@@ -12,6 +12,8 @@ export function crearCasosRespaldo(dependencias: Dependencias) {
       contenido: respaldo.exportar(reloj.ahora()),
     }),
 
+    borrarTodo: (): void => respaldo.borrarTodo(reloj.ahora()),
+
     importarBackup: (texto: string): ResumenRespaldo => {
       const resumen = respaldo.importar(texto);
       quincena.generarOcurrencias();

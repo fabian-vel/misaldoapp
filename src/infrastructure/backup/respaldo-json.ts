@@ -17,11 +17,13 @@ import {
   corteQuincena,
   cuenta,
   deuda,
+  meta,
   movimiento,
   notificacionProgramada,
   ocurrencia,
   reglaRecurrencia,
 } from '../db/schema';
+import { aplicarSemillas } from '../db/semillas';
 import type { BaseDatos } from '../db/tipos';
 
 const APP = 'misaldo';
@@ -174,8 +176,32 @@ function leer(textoJson: string): z.infer<typeof esquema> {
   return resultado.data;
 }
 
+function vaciar(tx: BaseDatos): void {
+  for (const tabla of [
+    notificacionProgramada,
+    movimiento,
+    ocurrencia,
+    corteQuincena,
+    deuda,
+    reglaRecurrencia,
+    categoria,
+    cuenta,
+    ajuste,
+  ]) {
+    tx.delete(tabla).run();
+  }
+}
+
 export function crearAlmacenRespaldo(db: BaseDatos): AlmacenRespaldo {
   return {
+    borrarTodo: (ahora) =>
+      db.transaction((tx) => {
+        vaciar(tx);
+        // Sin la marca de semillas ni la última generación, todo arranca como el primer día.
+        tx.delete(meta).run();
+        aplicarSemillas(tx, ahora);
+      }),
+
     exportar: (exportadoEn) =>
       JSON.stringify(
         {
@@ -203,19 +229,7 @@ export function crearAlmacenRespaldo(db: BaseDatos): AlmacenRespaldo {
         db.transaction((tx) => {
           // Las referencias se revisan al final: el orden de inserción no importa.
           tx.run(sql`PRAGMA defer_foreign_keys = ON`);
-          for (const tabla of [
-            notificacionProgramada,
-            movimiento,
-            ocurrencia,
-            corteQuincena,
-            deuda,
-            reglaRecurrencia,
-            categoria,
-            cuenta,
-            ajuste,
-          ]) {
-            tx.delete(tabla).run();
-          }
+          vaciar(tx);
           const insertar = <T extends Record<string, unknown>>(
             filas: T[],
             guardar: (lote: T[]) => void,

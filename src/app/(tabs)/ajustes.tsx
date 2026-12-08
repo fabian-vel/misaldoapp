@@ -5,6 +5,7 @@ import {
   Download,
   Fingerprint,
   Repeat,
+  Trash2,
   Upload,
   Wallet,
 } from 'lucide-react-native';
@@ -22,6 +23,7 @@ import { ListRow } from '@/ui/components/ListRow';
 import { Logo } from '@/ui/components/Logo';
 import { Screen } from '@/ui/components/Screen';
 import { AjustesAvisos } from '@/ui/features/ajustes/AjustesAvisos';
+import { BorrarDatos } from '@/ui/features/ajustes/BorrarDatos';
 import { useConsulta } from '@/ui/hooks/use-consulta';
 import { colores } from '@/ui/theme/tokens';
 
@@ -49,6 +51,7 @@ async function exportar() {
 export default function AjustesScreen() {
   const [{ montoQuincena, montoFinDeMes, hora, bloqueo }, recargar] = useConsulta(leer);
   const [permiso, setPermiso] = useState<boolean | null>(null);
+  const [borrando, setBorrando] = useState(false);
   useEffect(() => {
     void casos()
       .avisos.tienePermiso()
@@ -89,6 +92,19 @@ export default function AjustesScreen() {
     if (!(await autenticar())) return;
     casos().seguridad.configurarBloqueo(!bloqueo);
     recargar();
+  };
+
+  const borrarTodo = async () => {
+    if (bloqueo && !(await autenticar())) return;
+    try {
+      casos().respaldo.borrarTodo();
+    } catch (error) {
+      mostrarError('No se pudo borrar', error);
+      return;
+    }
+    setBorrando(false);
+    recargar();
+    router.replace('/');
   };
 
   const resumen =
@@ -170,7 +186,20 @@ export default function AjustesScreen() {
             Icono={Upload}
             onPress={importar}
           />
+          <ListRow
+            titulo="Borrar todos los datos"
+            subtitulo="Empieza de cero, como recién instalada"
+            Icono={Trash2}
+            onPress={() => setBorrando(true)}
+          />
         </Card>
+        {borrando ? (
+          <BorrarDatos
+            onExportar={exportar}
+            onBorrar={borrarTodo}
+            onCancelar={() => setBorrando(false)}
+          />
+        ) : null}
         <Card className="mt-4 py-1">
           <ListRow
             titulo="Bloqueo con huella"

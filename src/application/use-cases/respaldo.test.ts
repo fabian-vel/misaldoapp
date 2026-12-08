@@ -175,3 +175,27 @@ describe('rechaza backups inválidos sin tocar los datos', () => {
     expect(movimientos[0].monto).toBe(999);
   });
 });
+
+test('borrar todo deja la app como recién instalada y se puede volver a empezar', () => {
+  const entorno = conDatos();
+  const quincena = crearCasosQuincena(entorno.dependencias);
+  crearCasosRespaldo(entorno.dependencias).borrarTodo();
+
+  const data = datosDe(entorno.dependencias.respaldo.exportar(AHORA));
+  expect(data.cuentas.map((c: { id: string }) => c.id).sort()).toEqual([
+    'cuenta-efectivo',
+    'cuenta-quincena',
+  ]);
+  expect(data.categorias.length).toBeGreaterThan(0);
+  for (const tabla of ['movimientos', 'reglas', 'ocurrencias', 'deudas', 'cortes', 'ajustes']) {
+    expect(data[tabla]).toEqual([]);
+  }
+  expect(quincena.obtenerConfiguracionSueldo().montoQuincena).toBeNull();
+
+  quincena.configurarSueldo({
+    medioPago: 'DEBITO',
+    montoQuincena: 1000000,
+    montoFinDeMes: 1000000,
+  });
+  expect(entorno.repos.ocurrencias.listarPendientes().length).toBeGreaterThan(0);
+});

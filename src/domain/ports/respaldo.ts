@@ -10,4 +10,6 @@ export interface AlmacenRespaldo {
   exportar(exportadoEn: string): string;
   /** Valida el JSON y reemplaza todos los datos en una transacción; si algo falla, no cambia nada. */
   importar(texto: string): ResumenRespaldo;
+  /** Deja la app como recién instalada (cuentas y categorías iniciales) en una transacción. */
+  borrarTodo(ahora: string): void;
 }
