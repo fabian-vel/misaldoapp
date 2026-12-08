@@ -2,7 +2,11 @@ import type { Deuda, EstadoDeuda, TipoDeuda } from '../../domain/entities/deuda'
 import type { MedioPago, Movimiento, TipoMovimiento } from '../../domain/entities/movimiento';
 import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { Repositorios } from '../../domain/ports/repositorios';
-import type { DiaMes, ReglaFechas } from '../../domain/services/calculadora-recurrencias';
+import {
+  fechasEnVentana,
+  type DiaMes,
+  type ReglaFechas,
+} from '../../domain/services/calculadora-recurrencias';
 import {
   cuotasRestantes,
   efectoEnDeuda,
@@ -55,6 +59,8 @@ export type EntradaPagoDeuda = {
   readonly fecha?: string;
   /** La cuota programada que se paga; por defecto la pendiente más antigua. */
   readonly ocurrenciaId?: string;
+  /** Cuántas cuotas cubre el pago (las más antiguas); por defecto una. */
+  readonly cuotas?: number;
 };
 
 export type EntradaCompraCredito = {
@@ -166,6 +172,35 @@ function validarDia(dia: DiaMes): void {
   if (dia !== 'ULTIMO' && (!Number.isInteger(dia) || dia < 1 || dia > 31)) {
     throw invalida('El día de pago debe estar entre 1 y 31');
   }
+}
+
+/**
+ * Las `cantidad` cuotas pendientes más antiguas de la deuda. Si pagan más de las que hay en la
+ * ventana, crea las siguientes; así no vuelven a aparecer ni a avisar.
+ */
+function cuotasPendientes(r: Repositorios, deuda: Deuda, cantidad: number, nuevoId: () => string) {
+  const regla = deuda.reglaId ? r.reglas.obtener(deuda.reglaId) : null;
+  if (!regla) return [];
+  const deLaRegla = () => r.ocurrencias.listarPendientes().filter((o) => o.reglaId === regla.id);
+  let pendientes = deLaRegla();
+  while (pendientes.length < cantidad) {
+    const ultima = r.ocurrencias.ultimaFecha(regla.id);
+    const desde = ultima ? sumarDias(ultima, 1) : regla.fechas.fechaInicio;
+    const [siguiente] = fechasEnVentana(regla.fechas, desde, sumarDias(desde, 400));
+    if (!siguiente) break;
+    r.ocurrencias.insertarNuevas([
+      {
+        id: nuevoId(),
+        reglaId: regla.id,
+        fecha: siguiente,
+        monto: regla.monto,
+        estado: 'PENDIENTE',
+        movimientoId: null,
+      },
+    ]);
+    pendientes = deLaRegla();
+  }
+  return pendientes;
 }
 
 export function crearCasosDeudas(dependencias: Dependencias) {
@@ -332,15 +367,25 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         const deuda = deudaVigente(r, entrada.deudaId);
         const cuentaId = entrada.cuentaId ?? r.cuentas.obtenerBolsa().id;
         cuentaActiva(r, cuentaId);
-        const pendientes = r.ocurrencias
-          .listarPendientes()
-          .filter((o) => deuda.reglaId !== null && o.reglaId === deuda.reglaId);
+        const cantidad = entrada.cuotas ?? 1;
+        if (!Number.isInteger(cantidad) || cantidad < 1) {
+          throw invalida('El número de cuotas debe ser un entero mayor que cero');
+        }
+        const restantes = cuotasRestantes(
+          saldoDeuda(deuda, r.movimientos.listarPorDeuda(deuda.id)),
+          deuda.cuota,
+        );
+        if (cantidad > 1 && (restantes === null || cantidad > restantes)) {
+          throw invalida(`Solo faltan ${restantes ?? 0} cuotas`);
+        }
+        const pendientes = cuotasPendientes(r, deuda, cantidad, generarId);
         const ocurrencia = entrada.ocurrenciaId
           ? pendientes.find((o) => o.id === entrada.ocurrenciaId)
           : pendientes[0];
         if (entrada.ocurrenciaId && !ocurrencia) {
           throw new ErrorDominio('OCURRENCIA_INVALIDA', 'Esa cuota no está pendiente');
         }
+        const cubiertas = entrada.ocurrenciaId ? [ocurrencia] : pendientes.slice(0, cantidad);
         const fecha = entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy();
         validarFechaRegistro(r, reloj.hoy(), fecha);
         const ahora = reloj.ahora();
@@ -357,8 +402,10 @@ export function crearCasosDeudas(dependencias: Dependencias) {
           medioPago: entrada.medioPago ?? null,
         };
         r.movimientos.guardar(movimiento);
-        if (ocurrencia) {
-          r.ocurrencias.guardar({ ...ocurrencia, estado: 'PAGADA', movimientoId: movimiento.id });
+        for (const cuota of cubiertas) {
+          if (cuota) {
+            r.ocurrencias.guardar({ ...cuota, estado: 'PAGADA', movimientoId: movimiento.id });
+          }
         }
         actualizarEstado(r, deuda.id, ahora);
         return movimiento;
@@ -400,11 +447,10 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         if (!TIPOS_DE_DEUDA.includes(movimiento.tipo) || !movimiento.deudaId) {
           throw new ErrorDominio('MOVIMIENTO_PROTEGIDO', 'Este movimiento no es de una deuda');
         }
-        const ocurrencia = movimiento.ocurrenciaId
-          ? r.ocurrencias.obtener(movimiento.ocurrenciaId)
-          : null;
+        // Se leen antes de borrar: la base deja su `movimiento_id` en null.
+        const cubiertas = r.ocurrencias.listarPorMovimiento(movimiento.id);
         r.movimientos.eliminar(movimiento.id);
-        if (ocurrencia && ocurrencia.movimientoId === movimiento.id) {
+        for (const ocurrencia of cubiertas) {
           r.ocurrencias.guardar({ ...ocurrencia, estado: 'PENDIENTE', movimientoId: null });
         }
         actualizarEstado(r, movimiento.deudaId, reloj.ahora());

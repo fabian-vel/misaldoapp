@@ -55,6 +55,8 @@ export interface OcurrenciaRepositorio {
   guardar(ocurrencia: Ocurrencia): void;
   obtener(id: string): Ocurrencia | null;
   listarPendientes(): Ocurrencia[];
+  /** Las cuotas que cubrió un pago (pueden ser varias). */
+  listarPorMovimiento(movimientoId: string): Ocurrencia[];
   listarEnRango(desde: Fecha, hasta: Fecha): Ocurrencia[];
   /** Fecha de la última ocurrencia generada para la regla. */
   ultimaFecha(reglaId: string): Fecha | null;

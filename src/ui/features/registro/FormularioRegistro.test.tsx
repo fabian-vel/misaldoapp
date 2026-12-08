@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { OpcionesRegistro } from '@/application/use-cases/consultas';
 import type { Categoria, TipoCategoria } from '@/domain/entities/categoria';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
-import { crearMonto } from '@/domain/value-objects/dinero';
+import { crearDinero, crearMonto } from '@/domain/value-objects/dinero';
 import { crearFecha } from '@/domain/value-objects/fecha';
 
 import { FormularioRegistro } from './FormularioRegistro';
@@ -31,8 +31,13 @@ const opciones: OpcionesRegistro = {
   },
   masUsada: { GASTO: 'comida', INGRESO: null, DESCUENTO: null },
   deudas: [
-    { id: 'moto', nombre: 'Préstamo moto', cuota: crearMonto(610000) },
-    { id: 'visa', nombre: 'Visa', cuota: null },
+    {
+      id: 'moto',
+      nombre: 'Préstamo moto',
+      cuota: crearMonto(610000),
+      saldo: crearDinero(610000 * 15),
+    },
+    { id: 'visa', nombre: 'Visa', cuota: null, saldo: crearDinero(2150000) },
   ],
   tarjetas: [{ id: 'visa', nombre: 'Visa' }],
 };
@@ -161,6 +166,34 @@ test('abre listo para pagar una deuda', async () => {
   expect(onGuardar).toHaveBeenCalledWith(
     expect.objectContaining({ clase: 'pago', datos: expect.objectContaining({ monto: 610000 }) }),
   );
+});
+
+test('paga varias cuotas en un solo pago o todo el saldo', async () => {
+  const onGuardar = jest.fn();
+  await renderizar(onGuardar, { pagarDeudaId: 'moto' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Varias cuotas' }));
+  expect(screen.getByText('$ 1.220.000')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '+' }));
+  expect(screen.getByText('3 cuotas')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Registrar pago' }));
+  expect(onGuardar).toHaveBeenLastCalledWith({
+    clase: 'pago',
+    datos: expect.objectContaining({ monto: 1830000, cuotas: 3 }),
+  });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Todo el saldo' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Registrar pago' }));
+  const ultima = onGuardar.mock.lastCall?.[0];
+  expect(ultima.datos.monto).toBe(9150000);
+  expect(ultima.datos.cuotas).toBeUndefined();
+});
+
+test('una deuda sin cuota solo ofrece pagar todo el saldo', async () => {
+  await renderizar(jest.fn(), { pagarDeudaId: 'visa' });
+  expect(screen.queryByRole('button', { name: '1 cuota' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Varias cuotas' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Todo el saldo' }));
+  expect(screen.getByText('$ 2.150.000')).toBeTruthy();
 });
 
 test('un gasto con tarjeta de crédito es una compra y no lleva medio de pago', async () => {

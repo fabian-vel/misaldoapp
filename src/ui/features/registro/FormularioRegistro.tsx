@@ -99,6 +99,8 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
     (_, i) => sumarDias(opciones.hoy, -i),
   );
   const [error, setError] = useState<string | null>(null);
+  const [modoPago, setModoPago] = useState<'una' | 'varias' | 'todo'>('una');
+  const [nCuotas, setNCuotas] = useState(2);
 
   const esPago = tipo === 'PAGO';
   // Las tarjetas solo aparecen como cuenta de un gasto: ese gasto es una compra a crédito.
@@ -119,6 +121,15 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
     null;
   const deuda = opciones.deudas.find((d) => d.id === deudaId) ?? opciones.deudas[0];
   const monto = Number(digitos || '0');
+  const restantes = deuda?.cuota ? Math.ceil(Math.max(deuda.saldo, 0) / deuda.cuota) : 0;
+
+  const elegirModo = (modo: typeof modoPago, n = nCuotas) => {
+    setModoPago(modo);
+    setNCuotas(n);
+    if (!deuda) return;
+    const valor = modo === 'todo' ? deuda.saldo : (deuda.cuota ?? 0) * (modo === 'varias' ? n : 1);
+    setDigitos(valor > 0 ? String(valor) : '');
+  };
   const valido = monto > 0 && (esPago ? deuda !== undefined : categoria !== null);
 
   const guardar = () => {
@@ -128,7 +139,14 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
         if (!deuda) return;
         onGuardar({
           clase: 'pago',
-          datos: { deudaId: deuda.id, monto, cuentaId: cuentaElegida?.id, medioPago, fecha },
+          datos: {
+            deudaId: deuda.id,
+            monto,
+            cuentaId: cuentaElegida?.id,
+            medioPago,
+            fecha,
+            ...(modoPago === 'varias' ? { cuotas: nCuotas } : {}),
+          },
         });
       } else if (!categoria) {
         return;
@@ -158,6 +176,7 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
 
   const elegirDeuda = (id: string) => {
     setDeudaId(id);
+    setModoPago('una');
     const cuota = opciones.deudas.find((d) => d.id === id)?.cuota;
     if (!digitos && cuota) setDigitos(String(cuota));
   };
@@ -269,6 +288,41 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
                 />
               ))}
         </View>
+        {esPago && deuda && deuda.saldo > 0 ? (
+          <View className="gap-2">
+            <View className="flex-row flex-wrap gap-1.5">
+              {deuda.cuota ? (
+                <Chip
+                  etiqueta="1 cuota"
+                  seleccionado={modoPago === 'una'}
+                  onPress={() => elegirModo('una')}
+                />
+              ) : null}
+              {restantes > 1 ? (
+                <Chip
+                  etiqueta="Varias cuotas"
+                  seleccionado={modoPago === 'varias'}
+                  onPress={() => elegirModo('varias', Math.min(nCuotas, restantes))}
+                />
+              ) : null}
+              <Chip
+                etiqueta="Todo el saldo"
+                seleccionado={modoPago === 'todo'}
+                onPress={() => elegirModo('todo')}
+              />
+            </View>
+            {modoPago === 'varias' ? (
+              <View className="flex-row items-center justify-center gap-4">
+                <Chip etiqueta="−" onPress={() => elegirModo('varias', Math.max(nCuotas - 1, 2))} />
+                <Text className="font-body-semibold text-[15px] text-text">{nCuotas} cuotas</Text>
+                <Chip
+                  etiqueta="+"
+                  onPress={() => elegirModo('varias', Math.min(nCuotas + 1, restantes))}
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </ScrollView>
 
       <View className="gap-3">

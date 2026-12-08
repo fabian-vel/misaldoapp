@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { saldoCuenta } from '../../domain/services/saldos';
+import { crearFecha } from '../../domain/value-objects/fecha';
 import { crearDeudasEnEntorno } from './deudas-prueba';
 import { codigoDe } from './entorno-prueba';
 
@@ -363,5 +364,49 @@ describe('editar, refinanciar, eliminar y archivar', () => {
     p.deudas.eliminarMovimientoDeuda(pago.id);
     expect(pendientesDe(deuda.reglaId)).toHaveLength(0);
     expect(codigoDe(() => p.deudas.editarDeuda(deuda.id, { nombre: 'x' }))).toBe('DEUDA_INVALIDA');
+  });
+});
+
+describe('pagar varias cuotas o todo el saldo', () => {
+  const estados = (reglaId: string | null) =>
+    p.entorno.repos.ocurrencias
+      .listarEnRango(crearFecha('2026-01-01'), crearFecha('2028-01-01'))
+      .filter((o) => o.reglaId === reglaId)
+      .map((o) => `${o.fecha} ${o.estado}`);
+
+  test('un solo pago cubre las N cuotas más antiguas, aunque estén fuera de la ventana', () => {
+    const deuda = moto();
+    p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 610000 * 3, cuotas: 3 });
+    expect(estados(deuda.reglaId)).toEqual([
+      '2026-12-05 PAGADA',
+      '2027-01-05 PAGADA',
+      '2027-02-05 PAGADA',
+    ]);
+    const detalle = p.deudas.obtenerDetalleDeuda(deuda.id);
+    expect(detalle).toMatchObject({ saldo: 7320000, cuotasRestantes: 12 });
+    expect(detalle.historial).toHaveLength(1);
+    expect(disponible()).toBe(-1830000);
+  });
+
+  test('deshacerlo deja pendientes las N cuotas', () => {
+    const deuda = moto();
+    const pago = p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 1220000, cuotas: 2 });
+    p.deudas.eliminarMovimientoDeuda(pago.id);
+    expect(estados(deuda.reglaId)).toEqual(['2026-12-05 PENDIENTE', '2027-01-05 PENDIENTE']);
+    expect(p.deudas.obtenerDetalleDeuda(deuda.id).saldo).toBe(9150000);
+  });
+
+  test('pagar todo el saldo la deja saldada y sin cuotas pendientes', () => {
+    const deuda = moto();
+    p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 9150000 });
+    expect(p.deudas.obtenerDetalleDeuda(deuda.id)).toMatchObject({ estado: 'SALDADA', saldo: 0 });
+    expect(estados(deuda.reglaId)).toEqual(['2026-12-05 PAGADA']);
+  });
+
+  test.each([0, 1.5, 16])('rechaza pagar %s cuotas', (cuotas) => {
+    const deuda = moto();
+    expect(
+      codigoDe(() => p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 610000, cuotas })),
+    ).toBe('DEUDA_INVALIDA');
   });
 });

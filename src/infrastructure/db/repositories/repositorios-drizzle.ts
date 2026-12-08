@@ -183,6 +183,14 @@ export function crearRepositorios(db: BaseDatos): Repositorios {
           .orderBy(asc(ocurrencia.fecha))
           .all()
           .map(aOcurrencia),
+      listarPorMovimiento: (movimientoId) =>
+        db
+          .select()
+          .from(ocurrencia)
+          .where(eq(ocurrencia.movimientoId, movimientoId))
+          .orderBy(asc(ocurrencia.fecha))
+          .all()
+          .map(aOcurrencia),
       listarEnRango: (desde, hasta) =>
         db
           .select()

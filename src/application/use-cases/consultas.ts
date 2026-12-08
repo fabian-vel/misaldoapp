@@ -6,6 +6,7 @@ import {
 import type { TipoCuenta } from '../../domain/entities/cuenta';
 import type { TipoMovimiento } from '../../domain/entities/movimiento';
 import type { Repositorios } from '../../domain/ports/repositorios';
+import { saldoDeuda } from '../../domain/services/deudas';
 import { gastosPorCategoria } from '../../domain/services/gastos-por-categoria';
 import type { ResumenQuincena } from '../../domain/services/resumen-quincena';
 import { saldoCuenta } from '../../domain/services/saldos';
@@ -37,7 +38,7 @@ export type OpcionesRegistro = {
   readonly categorias: Readonly<Record<TipoCategoria, readonly Categoria[]>>;
   readonly masUsada: Readonly<Record<TipoCategoria, string | null>>;
   /** Deudas activas, para la pestaña Pago. */
-  readonly deudas: readonly { id: string; nombre: string; cuota: Dinero | null }[];
+  readonly deudas: readonly { id: string; nombre: string; cuota: Dinero | null; saldo: Dinero }[];
   /** Tarjetas de crédito activas, que sirven como cuenta de un gasto. */
   readonly tarjetas: readonly { id: string; nombre: string }[];
 };
@@ -169,7 +170,12 @@ export function crearConsultas(dependencias: Dependencias) {
           cuentas,
           categorias,
           masUsada,
-          deudas: activas.map(({ id, nombre, cuota }) => ({ id, nombre, cuota })),
+          deudas: activas.map((d) => ({
+            id: d.id,
+            nombre: d.nombre,
+            cuota: d.cuota,
+            saldo: saldoDeuda(d, r.movimientos.listarPorDeuda(d.id)),
+          })),
           tarjetas: activas
             .filter((d) => d.tipo === 'TARJETA_CREDITO')
             .map(({ id, nombre }) => ({ id, nombre })),
