@@ -9,7 +9,8 @@ import {
   Wallet,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, Switch, View } from 'react-native';
+import Constants from 'expo-constants';
+import { Alert, ScrollView, Switch, Text, View } from 'react-native';
 
 import { compartirTexto, elegirArchivoTexto } from '@/di/archivos';
 import { autenticar, puedeBloquear } from '@/di/biometria';
@@ -18,6 +19,7 @@ import { ErrorDominio } from '@/domain/errors/error-dominio';
 import { formatearDinero } from '@/domain/value-objects/dinero';
 import { Card } from '@/ui/components/Card';
 import { ListRow } from '@/ui/components/ListRow';
+import { Logo } from '@/ui/components/Logo';
 import { Screen } from '@/ui/components/Screen';
 import { AjustesAvisos } from '@/ui/features/ajustes/AjustesAvisos';
 import { useConsulta } from '@/ui/hooks/use-consulta';
@@ -189,6 +191,15 @@ export default function AjustesScreen() {
         <View className="mt-4">
           <AjustesAvisos hora={hora} permiso={permiso} onHora={cambiarHora} onActivar={activar} />
         </View>
+        <Card className="mt-4 items-center gap-1 py-5">
+          <Logo />
+          <Text className="font-body text-[13px] text-text-muted">
+            Versión {Constants.expoConfig?.version ?? '1.0.0'}
+          </Text>
+          <Text className="text-center font-body text-[12px] text-text-dim">
+            Tus datos se guardan solo en este teléfono.
+          </Text>
+        </Card>
       </ScrollView>
     </Screen>
   );

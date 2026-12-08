@@ -8,6 +8,7 @@ import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { Card } from '@/ui/components/Card';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { ListRow } from '@/ui/components/ListRow';
+import { Logo } from '@/ui/components/Logo';
 import { ProgressBar } from '@/ui/components/ProgressBar';
 import { formatearFechaCorta, formatearFechaRelativa } from '@/ui/formato';
 import { iconoPorNombre } from '@/ui/iconos';
@@ -65,11 +66,16 @@ export function ResumenInicio({
       showsVerticalScrollIndicator={false}
     >
       {datos.sueldoConfigurado ? null : (
-        <EmptyState
-          titulo="Bienvenido a MiSaldo+"
-          descripcion="Empieza con tu sueldo: con él armamos tus quincenas del 15 y fin de mes, y te avisamos un día antes del pago."
-          accion={{ etiqueta: 'Configurar sueldo', onPress: onConfigurarSueldo }}
-        />
+        <View className="pt-6">
+          <View className="items-center">
+            <Logo tamano={42} />
+          </View>
+          <EmptyState
+            titulo="Bienvenido a MiSaldo+"
+            descripcion="Empieza con tu sueldo: con él armamos tus quincenas del 15 y fin de mes, y te avisamos un día antes del pago."
+            accion={{ etiqueta: 'Configurar sueldo', onPress: onConfigurarSueldo }}
+          />
+        </View>
       )}
       {datos.inicioPendiente && !porConfirmar ? (
         <EmptyState
