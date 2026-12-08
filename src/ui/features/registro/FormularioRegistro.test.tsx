@@ -21,9 +21,9 @@ const opciones: OpcionesRegistro = {
   hoy: crearFecha('2026-11-22'),
   fechaMinima: crearFecha('2026-11-15'),
   cuentas: [
-    { id: 'cuenta-quincena', nombre: 'Quincena', tipo: 'QUINCENA' },
-    { id: 'nequi', nombre: 'Nequi', tipo: 'BILLETERA' },
-    { id: 'efectivo', nombre: 'Efectivo', tipo: 'EFECTIVO' },
+    { id: 'cuenta-quincena', nombre: 'Quincena', tipo: 'QUINCENA', enQuincena: true },
+    { id: 'nequi', nombre: 'Nequi', tipo: 'BILLETERA', enQuincena: false },
+    { id: 'efectivo', nombre: 'Efectivo', tipo: 'EFECTIVO', enQuincena: true },
   ],
   categorias: {
     GASTO: [cat('mercado', 'Mercado', 'GASTO'), cat('comida', 'Comida', 'GASTO')],

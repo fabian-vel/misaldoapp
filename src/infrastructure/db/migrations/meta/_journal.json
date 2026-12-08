@@ -29,6 +29,13 @@
       "when": 1796702082509,
       "tag": "0003_pago_con_tarjeta",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796765146964,
+      "tag": "0004_cuentas_quincena",
+      "breakpoints": true
     }
   ]
 }

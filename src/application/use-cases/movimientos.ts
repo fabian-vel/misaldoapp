@@ -1,8 +1,9 @@
+import { esDeLaQuincena } from '../../domain/entities/cuenta';
 import type { MedioPago, Movimiento, TipoMovimiento } from '../../domain/entities/movimiento';
 import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { Reloj } from '../../domain/ports/reloj';
 import type { Repositorios } from '../../domain/ports/repositorios';
-import { saldoCuenta } from '../../domain/services/saldos';
+import { saldoCuenta, saldoGrupo } from '../../domain/services/saldos';
 import { crearMonto, type Dinero } from '../../domain/value-objects/dinero';
 import { crearFecha, type Fecha } from '../../domain/value-objects/fecha';
 import { crearCasosDeudas } from './deudas';
@@ -65,18 +66,22 @@ function validarTransferencia(
   if (datos.origenId === datos.destinoId) {
     throw new ErrorDominio('CUENTA_INVALIDA', 'El origen y el destino deben ser distintos');
   }
-  cuentaActiva(r, datos.origenId);
-  cuentaActiva(r, datos.destinoId);
+  const origen = cuentaActiva(r, datos.origenId);
+  const destino = cuentaActiva(r, datos.destinoId);
+  if (!esDeLaQuincena(origen)) return;
 
-  const bolsa = r.cuentas.obtenerBolsa();
-  if (datos.origenId !== bolsa.id) return;
   const hoy = reloj.hoy();
   const limite = datos.fecha > hoy ? datos.fecha : hoy;
-  const disponible = saldoCuenta(
-    bolsa,
-    r.movimientos.listar().filter((m) => m.id !== excluirId && m.fecha <= limite),
-  );
-  if (datos.monto > disponible) {
+  const movimientos = r.movimientos.listar().filter((m) => m.id !== excluirId && m.fecha <= limite);
+  // Un retiro no puede sacar más de lo que hay en la cuenta; sacar plata de la quincena
+  // tampoco puede superar el disponible.
+  const tope = esDeLaQuincena(destino)
+    ? saldoCuenta(origen, movimientos)
+    : Math.min(
+        saldoCuenta(origen, movimientos),
+        saldoGrupo(r.cuentas.listarQuincena(), movimientos),
+      );
+  if (datos.monto > tope) {
     throw new ErrorDominio('DISPONIBLE_INSUFICIENTE', 'El valor supera el disponible');
   }
 }

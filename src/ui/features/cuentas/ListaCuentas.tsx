@@ -20,6 +20,10 @@ const TIPOS: { valor: EntradaCuenta['tipo']; etiqueta: string }[] = [
   { valor: 'AHORRO', etiqueta: 'Ahorro' },
   { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
 ];
+const SI_NO = [
+  { valor: 'si' as const, etiqueta: 'Sí' },
+  { valor: 'no' as const, etiqueta: 'No' },
+];
 const NOMBRE_TIPO = {
   QUINCENA: 'Bolsa de la quincena',
   BILLETERA: 'Billetera',
@@ -31,11 +35,17 @@ function NuevaCuenta({ onCrear }: { onCrear: (entrada: EntradaCuenta) => void })
   const [nombre, setNombre] = useState('');
   const [tipo, setTipo] = useState<EntradaCuenta['tipo']>('BILLETERA');
   const [saldo, setSaldo] = useState('');
+  const [enQuincena, setEnQuincena] = useState<'si' | 'no'>('no');
   const [error, setError] = useState<string | null>(null);
 
   const crear = () => {
     try {
-      onCrear({ nombre, tipo, saldoInicial: Number(saldo || '0') });
+      onCrear({
+        nombre,
+        tipo,
+        saldoInicial: Number(saldo || '0'),
+        enQuincena: enQuincena === 'si',
+      });
     } catch (e) {
       if (!(e instanceof ErrorDominio)) console.error(e);
       setError(e instanceof ErrorDominio ? e.message : 'No se pudo crear. Intenta de nuevo.');
@@ -62,6 +72,21 @@ function NuevaCuenta({ onCrear }: { onCrear: (entrada: EntradaCuenta) => void })
         onChange={setTipo}
       />
       <CampoMonto etiqueta="Saldo actual" digitos={saldo} onChange={setSaldo} />
+      <View className="gap-1.5">
+        <Text className="font-body text-[12px] text-text-muted">¿Es plata de la quincena?</Text>
+        <Segmented
+          etiquetaAccesible="¿Es plata de la quincena?"
+          opciones={SI_NO}
+          valor={enQuincena}
+          onChange={setEnQuincena}
+        />
+        <Text className="font-body text-[12px] text-text-muted">
+          {enQuincena === 'si'
+            ? 'Suma a tu disponible y sus gastos cuentan en la quincena. Ej. el efectivo del bolsillo.'
+            : 'No suma a tu disponible: pasarle plata es guardarla. Ej. ahorro o efectivo guardado.'}{' '}
+          No se puede cambiar después.
+        </Text>
+      </View>
       {error ? <Text className="font-body text-[13px] text-text">{error}</Text> : null}
       <BotonPrincipal etiqueta="Crear cuenta" onPress={crear} deshabilitado={!nombre.trim()} />
     </Card>
@@ -139,7 +164,11 @@ export function ListaCuentas({ total, cuentas, onCrear, onTransferir, onRenombra
             <ListRow
               key={cuenta.id}
               titulo={cuenta.nombre}
-              subtitulo={NOMBRE_TIPO[cuenta.tipo]}
+              subtitulo={
+                cuenta.enQuincena && cuenta.tipo !== 'QUINCENA'
+                  ? `${NOMBRE_TIPO[cuenta.tipo]} · De la quincena`
+                  : NOMBRE_TIPO[cuenta.tipo]
+              }
               Icono={iconoPorNombre(cuenta.tipo === 'QUINCENA' ? 'banknote' : 'wallet')}
               onPress={() => setEditando(cuenta)}
               derecha={

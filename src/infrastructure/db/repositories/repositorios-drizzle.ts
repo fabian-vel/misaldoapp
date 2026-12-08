@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, or } from 'drizzle-orm';
 
 import { ErrorDominio } from '../../../domain/errors/error-dominio';
 import type { Repositorios, UnidadDeTrabajo } from '../../../domain/ports/repositorios';
@@ -47,6 +47,13 @@ export function crearRepositorios(db: BaseDatos): Repositorios {
         if (!fila) throw new ErrorDominio('BOLSA_NO_ENCONTRADA', 'No existe la cuenta Quincena');
         return aCuenta(fila);
       },
+      listarQuincena: () =>
+        db
+          .select()
+          .from(cuenta)
+          .where(or(eq(cuenta.tipo, 'QUINCENA'), eq(cuenta.enQuincena, true)))
+          .all()
+          .map(aCuenta),
     },
 
     categorias: {

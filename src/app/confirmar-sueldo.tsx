@@ -32,8 +32,8 @@ export default function ConfirmarSueldoScreen() {
     <FormularioConfirmacion
       preparacion={preparacion}
       categorias={opciones.categorias}
-      // La bolsa va primero: el sobrante sale de ella.
-      cuentas={opciones.cuentas.slice(1)}
+      // Pasar el sobrante a otra cuenta de la quincena no lo saca de la quincena.
+      cuentas={opciones.cuentas.filter((c) => !c.enQuincena)}
       previsualizar={(fecha: Fecha) => casos().quincena.previsualizarCorte(fecha)}
       onConfirmar={confirmar}
       onCerrar={() => router.back()}

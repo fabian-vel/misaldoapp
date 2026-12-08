@@ -43,7 +43,7 @@ const pendientesPrototipo = [
 describe('calcularResumenQuincena', () => {
   test('reproduce las cifras del prototipo', () => {
     expect(
-      calcularResumenQuincena(bolsa, noviembre, movimientosPrototipo, pendientesPrototipo),
+      calcularResumenQuincena([bolsa], noviembre, movimientosPrototipo, pendientesPrototipo),
     ).toEqual({
       saldoAnterior: 120000,
       ingresos: 3180000,
@@ -64,7 +64,7 @@ describe('calcularResumenQuincena', () => {
       ...movimientosPrototipo,
       mov('TRANSFERENCIA', 500000, '2026-11-22', 'quincena', 'nequi'),
     ];
-    const resumen = calcularResumenQuincena(bolsa, noviembre, conTransferencia, []);
+    const resumen = calcularResumenQuincena([bolsa], noviembre, conTransferencia, []);
     expect(resumen.disponible).toBe(1340500);
     expect(resumen.gastos).toBe(549500);
     expect(resumen.transferidoSalida).toBe(700000);
@@ -72,7 +72,7 @@ describe('calcularResumenQuincena', () => {
 
   test('traer plata de una billetera sube el disponible', () => {
     const resumen = calcularResumenQuincena(
-      bolsa,
+      [bolsa],
       noviembre,
       [mov('TRANSFERENCIA', 40000, '2026-11-20', 'nequi', 'quincena')],
       [],
@@ -83,7 +83,7 @@ describe('calcularResumenQuincena', () => {
 
   test('gastar desde otra cuenta o a crédito no toca la quincena', () => {
     const resumen = calcularResumenQuincena(
-      bolsa,
+      [bolsa],
       noviembre,
       [
         mov('INGRESO', 100000, '2026-11-15'),
@@ -100,7 +100,7 @@ describe('calcularResumenQuincena', () => {
 
   test('cuenta pendientes vencidos de quincenas anteriores', () => {
     const resumen = calcularResumenQuincena(
-      bolsa,
+      [bolsa],
       noviembre,
       [mov('INGRESO', 100000, '2026-11-15')],
       [mov('PAGO_DEUDA', 30000, '2026-11-05')],
@@ -111,7 +111,7 @@ describe('calcularResumenQuincena', () => {
 
   test('ignora pendientes que no sacan plata de la bolsa', () => {
     const resumen = calcularResumenQuincena(
-      bolsa,
+      [bolsa],
       noviembre,
       [mov('INGRESO', 100000, '2026-11-15')],
       [
@@ -127,7 +127,7 @@ describe('calcularResumenQuincena', () => {
 
   test('te quedaría puede ser negativo', () => {
     const resumen = calcularResumenQuincena(
-      bolsa,
+      [bolsa],
       noviembre,
       [mov('INGRESO', 100000, '2026-11-15')],
       [mov('PAGO_DEUDA', 150000, '2026-11-23')],
@@ -137,7 +137,7 @@ describe('calcularResumenQuincena', () => {
 
   test('incluye el saldo inicial de la bolsa en el saldo anterior', () => {
     const conSaldo = { ...bolsa, saldoInicial: crearDinero(75000) };
-    const resumen = calcularResumenQuincena(conSaldo, noviembre, [], []);
+    const resumen = calcularResumenQuincena([conSaldo], noviembre, [], []);
     expect(resumen.saldoAnterior).toBe(75000);
     expect(resumen.disponible).toBe(75000);
   });
@@ -145,7 +145,7 @@ describe('calcularResumenQuincena', () => {
 
 describe('calcularCorte', () => {
   test('el sobrante cuadra con la suma de sus partes', () => {
-    const c = calcularCorte(bolsa, noviembre, movimientosPrototipo);
+    const c = calcularCorte([bolsa], noviembre, movimientosPrototipo);
     expect(
       c.saldoAnterior +
         c.ingresos -
@@ -158,7 +158,7 @@ describe('calcularCorte', () => {
   });
 
   test('ignora movimientos posteriores al cierre', () => {
-    const corte = calcularCorte(bolsa, noviembre, [
+    const corte = calcularCorte([bolsa], noviembre, [
       mov('INGRESO', 100000, '2026-11-29'),
       mov('GASTO', 40000, '2026-11-30'),
     ]);
@@ -169,8 +169,8 @@ describe('calcularCorte', () => {
   test('el sobrante pasa a la siguiente quincena', () => {
     const { cerrado, siguiente } = cerrarPeriodo(noviembre, f('2026-11-30'));
     const movimientos = [...movimientosPrototipo, mov('INGRESO', 3000000, '2026-11-30')];
-    const corte = calcularCorte(bolsa, cerrado, movimientos);
-    const nueva = calcularCorte(bolsa, siguiente, movimientos);
+    const corte = calcularCorte([bolsa], cerrado, movimientos);
+    const nueva = calcularCorte([bolsa], siguiente, movimientos);
     expect(corte.sobrante).toBe(1840500);
     expect(nueva.saldoAnterior).toBe(1840500);
     expect(nueva.sobrante).toBe(4840500);
@@ -183,8 +183,8 @@ describe('calcularCorte', () => {
       mov('GASTO', 130000, '2026-11-20'),
       mov('INGRESO', 500000, '2026-11-30'),
     ];
-    expect(calcularCorte(bolsa, cerrado, movimientos).sobrante).toBe(-30000);
-    const nueva = calcularCorte(bolsa, siguiente, movimientos);
+    expect(calcularCorte([bolsa], cerrado, movimientos).sobrante).toBe(-30000);
+    const nueva = calcularCorte([bolsa], siguiente, movimientos);
     expect(nueva.saldoAnterior).toBe(-30000);
     expect(nueva.sobrante).toBe(470000);
   });
@@ -196,8 +196,8 @@ describe('calcularCorte', () => {
       mov('INGRESO', 500000, '2026-11-29'),
       mov('GASTO', 20000, '2026-11-29'),
     ];
-    expect(calcularCorte(bolsa, cerrado, movimientos).sobrante).toBe(100000);
-    expect(calcularCorte(bolsa, siguiente, movimientos)).toMatchObject({
+    expect(calcularCorte([bolsa], cerrado, movimientos).sobrante).toBe(100000);
+    expect(calcularCorte([bolsa], siguiente, movimientos)).toMatchObject({
       saldoAnterior: 100000,
       ingresos: 500000,
       gastos: 20000,
@@ -209,8 +209,8 @@ describe('calcularCorte', () => {
     const { cerrado, siguiente } = cerrarPeriodo(noviembre, f('2026-11-30'));
     const original = [mov('INGRESO', 100000, '2026-11-15'), mov('GASTO', 10000, '2026-11-20')];
     const corregido = [mov('INGRESO', 100000, '2026-11-15'), mov('GASTO', 25000, '2026-11-20')];
-    expect(calcularCorte(bolsa, cerrado, original).sobrante).toBe(90000);
-    expect(calcularCorte(bolsa, cerrado, corregido).sobrante).toBe(75000);
-    expect(calcularCorte(bolsa, siguiente, corregido).saldoAnterior).toBe(75000);
+    expect(calcularCorte([bolsa], cerrado, original).sobrante).toBe(90000);
+    expect(calcularCorte([bolsa], cerrado, corregido).sobrante).toBe(75000);
+    expect(calcularCorte([bolsa], siguiente, corregido).saldoAnterior).toBe(75000);
   });
 });

@@ -139,7 +139,9 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
       onMovimiento={onMovimiento}
       onGuardarNombre={onGuardarNombre}
       datos={datos({
-        cuentas: [{ id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', saldo: d(320000) }],
+        cuentas: [
+          { id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', enQuincena: false, saldo: d(320000) },
+        ],
         proximosPagos: [
           { id: 'p', nombre: 'Netflix', fecha: crearFecha('2026-11-23'), monto: crearMonto(38900) },
         ],

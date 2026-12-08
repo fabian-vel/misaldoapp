@@ -3,7 +3,7 @@ import {
   type Categoria,
   type TipoCategoria,
 } from '../../domain/entities/categoria';
-import type { TipoCuenta } from '../../domain/entities/cuenta';
+import { esDeLaQuincena, type TipoCuenta } from '../../domain/entities/cuenta';
 import type { TipoMovimiento } from '../../domain/entities/movimiento';
 import type { Repositorios } from '../../domain/ports/repositorios';
 import { saldoDeuda } from '../../domain/services/deudas';
@@ -27,6 +27,7 @@ export type CuentaConSaldo = {
   readonly id: string;
   readonly nombre: string;
   readonly tipo: TipoCuenta;
+  readonly enQuincena: boolean;
   readonly saldo: Dinero;
 };
 
@@ -35,7 +36,12 @@ export type OpcionesRegistro = {
   /** Primer día que se puede elegir: el inicio de la quincena abierta. */
   readonly fechaMinima: Fecha;
   /** La bolsa Quincena va primero: es la cuenta por defecto. */
-  readonly cuentas: readonly { id: string; nombre: string; tipo: TipoCuenta }[];
+  readonly cuentas: readonly {
+    id: string;
+    nombre: string;
+    tipo: TipoCuenta;
+    enQuincena: boolean;
+  }[];
   readonly categorias: Readonly<Record<TipoCategoria, readonly Categoria[]>>;
   readonly masUsada: Readonly<Record<TipoCategoria, string | null>>;
   /** Deudas activas, para la pestaña Pago. */
@@ -180,7 +186,12 @@ export function crearConsultas(dependencias: Dependencias) {
         const cuentas = r.cuentas
           .listar()
           .sort((a, b) => Number(b.tipo === 'QUINCENA') - Number(a.tipo === 'QUINCENA'))
-          .map(({ id, nombre, tipo }) => ({ id, nombre, tipo }));
+          .map((c) => ({
+            id: c.id,
+            nombre: c.nombre,
+            tipo: c.tipo,
+            enQuincena: esDeLaQuincena(c),
+          }));
         const activas = r.deudas.listar().filter((d) => d.estado === 'ACTIVA' && !d.archivada);
         return {
           hoy: reloj.hoy(),
@@ -217,6 +228,7 @@ export function crearConsultas(dependencias: Dependencias) {
             id: c.id,
             nombre: c.nombre,
             tipo: c.tipo,
+            enQuincena: esDeLaQuincena(c),
             saldo: saldoCuenta(c, movimientos),
           }));
         return {
@@ -239,6 +251,7 @@ export function crearConsultas(dependencias: Dependencias) {
             id: c.id,
             nombre: c.nombre,
             tipo: c.tipo,
+            enQuincena: esDeLaQuincena(c),
             saldo: saldoCuenta(c, movimientos),
           }));
 

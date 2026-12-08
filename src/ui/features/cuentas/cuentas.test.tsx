@@ -8,9 +8,9 @@ import { FormularioTransferencia } from './FormularioTransferencia';
 import { ListaCuentas } from './ListaCuentas';
 
 const cuentas: CuentaConSaldo[] = [
-  { id: 'q', nombre: 'Quincena', tipo: 'QUINCENA', saldo: crearDinero(500000) },
-  { id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', saldo: crearDinero(20000) },
-  { id: 'a', nombre: 'Ahorros', tipo: 'AHORRO', saldo: crearDinero(0) },
+  { id: 'q', nombre: 'Quincena', tipo: 'QUINCENA', enQuincena: true, saldo: crearDinero(500000) },
+  { id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', enQuincena: false, saldo: crearDinero(20000) },
+  { id: 'a', nombre: 'Ahorros', tipo: 'AHORRO', enQuincena: false, saldo: crearDinero(0) },
 ];
 
 const hoy = crearFecha('2026-12-08');
@@ -129,11 +129,13 @@ test('ListaCuentas muestra el total y crea una cuenta', async () => {
   await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Daviplata');
   await fireEvent.press(screen.getByRole('radio', { name: 'Ahorro' }));
   await fireEvent.changeText(screen.getByLabelText('Saldo actual'), '15000');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Sí' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Crear cuenta' }));
   expect(onCrear).toHaveBeenCalledWith({
     nombre: 'Daviplata',
     tipo: 'AHORRO',
     saldoInicial: 15000,
+    enQuincena: true,
   });
 });
 

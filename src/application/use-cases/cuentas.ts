@@ -8,6 +8,8 @@ export type EntradaCuenta = {
   readonly nombre: string;
   readonly tipo: Exclude<TipoCuenta, 'QUINCENA'>;
   readonly saldoInicial?: number;
+  /** Plata de la quincena (suma al disponible); no se puede cambiar después. */
+  readonly enQuincena?: boolean;
 };
 
 function nombreValido(nombre: string): string {
@@ -31,6 +33,7 @@ export function crearCasosCuentas({ unidad, reloj, generarId }: Dependencias) {
           saldoInicial: crearDinero(entrada.saldoInicial ?? 0),
           moneda: 'COP',
           archivada: false,
+          enQuincena: entrada.enQuincena ?? false,
           creadoEn: ahora,
           actualizadoEn: ahora,
         };

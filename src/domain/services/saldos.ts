@@ -26,6 +26,25 @@ export function efectoEnCuenta(movimiento: MovimientoSaldo, cuentaId: string): D
   }
 }
 
+/** Efecto en un grupo de cuentas: lo que se mueve entre ellas se compensa. */
+export const efectoEnGrupo = (
+  movimiento: MovimientoSaldo,
+  cuentas: readonly CuentaSaldo[],
+): Dinero =>
+  cuentas.reduce(
+    (total, cuenta) => sumarDinero(total, efectoEnCuenta(movimiento, cuenta.id)),
+    crearDinero(0),
+  );
+
+export const saldoGrupo = (
+  cuentas: readonly CuentaSaldo[],
+  movimientos: readonly MovimientoSaldo[],
+): Dinero =>
+  movimientos.reduce(
+    (saldo, movimiento) => sumarDinero(saldo, efectoEnGrupo(movimiento, cuentas)),
+    cuentas.reduce((total, cuenta) => sumarDinero(total, cuenta.saldoInicial), crearDinero(0)),
+  );
+
 export const saldoCuenta = (cuenta: CuentaSaldo, movimientos: readonly MovimientoSaldo[]): Dinero =>
   movimientos.reduce(
     (saldo, movimiento) => sumarDinero(saldo, efectoEnCuenta(movimiento, cuenta.id)),

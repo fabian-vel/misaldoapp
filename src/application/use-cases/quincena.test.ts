@@ -381,6 +381,72 @@ describe('corte y sobrante', () => {
   });
 });
 
+describe('cuentas de la quincena', () => {
+  const EFECTIVO = 'cuenta-efectivo';
+  beforeEach(() => confirmar('2026-11-15'));
+  const mover = (monto: number, origen: string, destino: string) =>
+    movimientos.transferirEntreCuentas({
+      monto,
+      cuentaOrigenId: origen,
+      cuentaDestinoId: destino,
+    });
+
+  test('un retiro al efectivo no cambia el disponible y el gasto en efectivo sí cuenta', () => {
+    mover(400000, 'cuenta-quincena', EFECTIVO);
+    expect(disponible()).toBe(3000000);
+    movimientos.registrarMovimiento({
+      tipo: 'GASTO',
+      monto: 50000,
+      categoriaId: MERCADO,
+      cuentaId: EFECTIVO,
+    });
+    expect(quincena.obtenerResumenQuincena().resumen).toMatchObject({
+      disponible: 2950000,
+      gastos: 50000,
+      transferidoSalida: 0,
+    });
+  });
+
+  test('guardar en una cuenta fuera de la quincena baja el disponible y traerla lo sube', () => {
+    const guardado = crearCasosCuentas(entorno.dependencias).crearCuenta({
+      nombre: 'Efectivo guardado',
+      tipo: 'EFECTIVO',
+    });
+    mover(400000, 'cuenta-quincena', EFECTIVO);
+    mover(100000, EFECTIVO, guardado.id);
+    expect(disponible()).toBe(2900000);
+    mover(30000, guardado.id, 'cuenta-quincena');
+    expect(quincena.obtenerResumenQuincena().resumen).toMatchObject({
+      disponible: 2930000,
+      transferidoSalida: 100000,
+      transferidoEntrada: 30000,
+    });
+  });
+
+  test('el sobrante del corte incluye el efectivo', () => {
+    mover(400000, 'cuenta-quincena', EFECTIVO);
+    const { corte } = confirmar('2026-11-30');
+    expect(corte?.sobrante).toBe(3000000);
+  });
+
+  test('un retiro no saca más de lo que hay en la cuenta de origen', () => {
+    expect(codigoDe(() => mover(1, EFECTIVO, 'cuenta-quincena'))).toBe('DISPONIBLE_INSUFICIENTE');
+    expect(codigoDe(() => mover(3000001, 'cuenta-quincena', EFECTIVO))).toBe(
+      'DISPONIBLE_INSUFICIENTE',
+    );
+  });
+
+  test('una cuenta nueva marcada como de la quincena suma al disponible', () => {
+    crearCasosCuentas(entorno.dependencias).crearCuenta({
+      nombre: 'Nequi diario',
+      tipo: 'BILLETERA',
+      saldoInicial: 70000,
+      enQuincena: true,
+    });
+    expect(disponible()).toBe(3070000);
+  });
+});
+
 describe('reparto del sobrante al confirmar', () => {
   const OCIO = 'cat-gasto-ocio';
   let nequi: string;
@@ -437,14 +503,14 @@ describe('reparto del sobrante al confirmar', () => {
     ).toBe('DISPONIBLE_INSUFICIENTE');
   });
 
-  test('rechaza la bolsa como destino y categorías que no son de gasto', () => {
-    expect(
-      codigoDe(() =>
-        confirmarRepartiendo([
-          { tipo: 'TRANSFERENCIA', cuentaDestinoId: 'cuenta-quincena', monto: 1000 },
-        ]),
-      ),
-    ).toBe('CUENTA_INVALIDA');
+  test('rechaza cuentas de la quincena como destino y categorías que no son de gasto', () => {
+    for (const destino of ['cuenta-quincena', 'cuenta-efectivo']) {
+      expect(
+        codigoDe(() =>
+          confirmarRepartiendo([{ tipo: 'TRANSFERENCIA', cuentaDestinoId: destino, monto: 1000 }]),
+        ),
+      ).toBe('CUENTA_INVALIDA');
+    }
     expect(
       codigoDe(() => confirmarRepartiendo([{ tipo: 'GASTO', categoriaId: BONO, monto: 1000 }])),
     ).toBe('CATEGORIA_INVALIDA');

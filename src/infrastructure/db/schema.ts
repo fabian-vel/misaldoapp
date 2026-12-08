@@ -27,6 +27,7 @@ export const cuenta = sqliteTable(
     saldoInicial: integer('saldo_inicial').notNull().default(0),
     moneda: text('moneda').notNull().default('COP'),
     archivada: booleano('archivada').notNull().default(false),
+    enQuincena: booleano('en_quincena').notNull().default(false),
     creadoEn: text('creado_en').notNull(),
     actualizadoEn: text('actualizado_en').notNull(),
   },

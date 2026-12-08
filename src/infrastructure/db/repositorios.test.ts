@@ -129,6 +129,7 @@ describe('cuentas', () => {
       saldoInicial: crearDinero(320000),
       moneda: 'COP',
       archivada: false,
+      enQuincena: false,
       creadoEn: AHORA,
       actualizadoEn: AHORA,
     };
@@ -351,7 +352,7 @@ test('los datos guardados alimentan el resumen de quincena', () => {
   repos.movimientos.guardar(movimiento({ id: 'gasto', monto: crearMonto(86400) }));
 
   const resumen = calcularResumenQuincena(
-    bolsa,
+    [bolsa],
     abrirPeriodo(f('2026-11-15'), f('2026-11-15')),
     repos.movimientos.listar(),
     [],

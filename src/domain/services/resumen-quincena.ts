@@ -1,7 +1,7 @@
 import type { MovimientoSaldo } from '../entities/movimiento';
 import { crearDinero, restarDinero, sumarDinero, type Dinero } from '../value-objects/dinero';
 import type { Periodo } from '../value-objects/periodo';
-import { efectoEnCuenta, saldoCuenta, type CuentaSaldo } from './saldos';
+import { efectoEnGrupo, saldoGrupo, type CuentaSaldo } from './saldos';
 
 export type CorteQuincena = {
   readonly saldoAnterior: Dinero;
@@ -21,8 +21,9 @@ export type ResumenQuincena = CorteQuincena & {
   readonly teQuedaria: Dinero;
 };
 
+/** `cuentas` son las de la quincena: la bolsa, el efectivo y las que el usuario marque. */
 export function calcularCorte(
-  bolsa: CuentaSaldo,
+  cuentas: readonly CuentaSaldo[],
   periodo: Periodo,
   movimientos: readonly MovimientoSaldo[],
 ): CorteQuincena {
@@ -42,7 +43,7 @@ export function calcularCorte(
   const hastaFin = movimientos.filter((m) => m.fecha <= periodo.fin);
   for (const movimiento of hastaFin) {
     if (movimiento.fecha < periodo.inicio) continue;
-    const efecto = efectoEnCuenta(movimiento, bolsa.id);
+    const efecto = efectoEnGrupo(movimiento, cuentas);
     if (efecto === 0) continue;
     if (movimiento.tipo === 'INGRESO') acumular('ingresos', efecto);
     if (movimiento.tipo === 'DESCUENTO') acumular('descuentos', efecto);
@@ -54,28 +55,28 @@ export function calcularCorte(
   }
 
   return {
-    saldoAnterior: saldoCuenta(
-      bolsa,
+    saldoAnterior: saldoGrupo(
+      cuentas,
       movimientos.filter((m) => m.fecha < periodo.inicio),
     ),
     ...totales,
-    sobrante: saldoCuenta(bolsa, hastaFin),
+    sobrante: saldoGrupo(cuentas, hastaFin),
   };
 }
 
 /**
- * `pendientes` son las ocurrencias sin pagar. Cuentan solo las que sacan plata de la bolsa
+ * `pendientes` son las ocurrencias sin pagar. Cuentan solo las que sacan plata de la quincena
  * antes del próximo pago, incluidas las vencidas de quincenas anteriores.
  */
 export function calcularResumenQuincena(
-  bolsa: CuentaSaldo,
+  cuentas: readonly CuentaSaldo[],
   periodo: Periodo,
   movimientos: readonly MovimientoSaldo[],
   pendientes: readonly MovimientoSaldo[],
 ): ResumenQuincena {
-  const corte = calcularCorte(bolsa, periodo, movimientos);
+  const corte = calcularCorte(cuentas, periodo, movimientos);
   const totalPendiente = pendientes
-    .filter((p) => p.fecha < periodo.proximoPago && efectoEnCuenta(p, bolsa.id) < 0)
+    .filter((p) => p.fecha < periodo.proximoPago && efectoEnGrupo(p, cuentas) < 0)
     .reduce((total, p) => sumarDinero(total, p.monto), crearDinero(0));
 
   return {

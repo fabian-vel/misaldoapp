@@ -65,7 +65,7 @@ export function FormularioTransferencia({
   const origen = cuentas.find((c) => c.id === origenId);
   const destino = cuentas.find((c) => c.id === destinoId && c.id !== origenId);
   const monto = Number(digitos || '0');
-  const limitado = origen?.tipo === 'QUINCENA';
+  const limitado = origen?.enQuincena === true;
   const excede = limitado && origen !== undefined && monto > origen.saldo;
   const valido = monto > 0 && !excede && destino !== undefined;
 

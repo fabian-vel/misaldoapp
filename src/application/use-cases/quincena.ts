@@ -4,6 +4,7 @@ import {
   type Movimiento,
   type MovimientoSaldo,
 } from '../../domain/entities/movimiento';
+import { esDeLaQuincena } from '../../domain/entities/cuenta';
 import type { Ocurrencia } from '../../domain/entities/ocurrencia';
 import type { ReglaRecurrencia } from '../../domain/entities/regla-recurrencia';
 import { ErrorDominio } from '../../domain/errors/error-dominio';
@@ -348,7 +349,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         if (!previa) return null;
         const fin = sumarDias(crearFecha(fechaReal), -1);
         return calcularCorte(
-          r.cuentas.obtenerBolsa(),
+          r.cuentas.listarQuincena(),
           periodoDeCorte(previa.fechaReal, fin, previa.ocurrencia.fecha),
           r.movimientos.listar(),
         );
@@ -461,7 +462,11 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         const periodoCerrado = periodoDeCorte(previa.fechaReal, fechaFin, previa.ocurrencia.fecha);
         if (reparto.length > 0) {
           const bolsa = r.cuentas.obtenerBolsa();
-          const { sobrante } = calcularCorte(bolsa, periodoCerrado, r.movimientos.listar());
+          const { sobrante } = calcularCorte(
+            r.cuentas.listarQuincena(),
+            periodoCerrado,
+            r.movimientos.listar(),
+          );
           const total = reparto.reduce((t, parte) => t + crearMonto(parte.monto), 0);
           if (total > sobrante) {
             throw new ErrorDominio('DISPONIBLE_INSUFICIENTE', 'Lo repartido supera el sobrante');
@@ -471,10 +476,11 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
           const comun = { ...base, fecha: fechaFin, cuentaId: bolsa.id, medioPago: null };
           for (const parte of reparto) {
             if (parte.tipo === 'TRANSFERENCIA') {
-              if (cuentaActiva(r, parte.cuentaDestinoId).id === bolsa.id) {
+              // Pasarla a otra cuenta de la quincena no la saca de la quincena.
+              if (esDeLaQuincena(cuentaActiva(r, parte.cuentaDestinoId))) {
                 throw new ErrorDominio(
                   'CUENTA_INVALIDA',
-                  'El origen y el destino deben ser distintos',
+                  'Elige una cuenta que no sea de la quincena',
                 );
               }
               r.movimientos.guardar({
@@ -507,7 +513,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
           cerradoEn: ahora,
         });
         const corte = calcularCorte(
-          r.cuentas.obtenerBolsa(),
+          r.cuentas.listarQuincena(),
           periodoCerrado,
           r.movimientos.listar(),
         );
@@ -560,7 +566,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         });
         // Si el sueldo se retrasó, lo vencido hasta hoy también cuenta como pendiente.
         const resumen = calcularResumenQuincena(
-          r.cuentas.obtenerBolsa(),
+          r.cuentas.listarQuincena(),
           { ...periodo, proximoPago: sumarDias(periodo.fin, 1) },
           r.movimientos.listar(),
           pendientes,
@@ -579,7 +585,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         );
         return {
           periodo,
-          corte: calcularCorte(r.cuentas.obtenerBolsa(), periodo, r.movimientos.listar()),
+          corte: calcularCorte(r.cuentas.listarQuincena(), periodo, r.movimientos.listar()),
         };
       }),
   };

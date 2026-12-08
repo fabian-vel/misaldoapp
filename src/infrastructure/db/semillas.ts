@@ -41,8 +41,20 @@ export function aplicarSemillas(db: BaseDatos, ahora: string): void {
     const fechas = { creadoEn: ahora, actualizadoEn: ahora };
     tx.insert(cuenta)
       .values([
-        { id: 'cuenta-quincena', nombre: 'Quincena', tipo: 'QUINCENA', ...fechas },
-        { id: 'cuenta-efectivo', nombre: 'Efectivo', tipo: 'EFECTIVO', ...fechas },
+        {
+          id: 'cuenta-quincena',
+          nombre: 'Quincena',
+          tipo: 'QUINCENA',
+          enQuincena: true,
+          ...fechas,
+        },
+        {
+          id: 'cuenta-efectivo',
+          nombre: 'Efectivo',
+          tipo: 'EFECTIVO',
+          enQuincena: true,
+          ...fechas,
+        },
       ])
       .run();
 

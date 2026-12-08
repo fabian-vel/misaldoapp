@@ -13,6 +13,8 @@ export interface CuentaRepositorio {
   /** Cuentas no archivadas. */
   listar(): Cuenta[];
   obtenerBolsa(): Cuenta;
+  /** Cuentas de la quincena, archivadas incluidas: sus movimientos siguen en los cortes. */
+  listarQuincena(): Cuenta[];
 }
 
 export interface CategoriaRepositorio {

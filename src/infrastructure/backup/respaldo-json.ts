@@ -56,6 +56,7 @@ const esquema = z.object({
         saldoInicial: entero,
         moneda: texto,
         archivada: z.boolean(),
+        enQuincena: z.boolean().default(false),
         creadoEn: texto,
         actualizadoEn: texto,
       }),
