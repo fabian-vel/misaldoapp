@@ -31,6 +31,7 @@ import {
   siguientePagoProgramado,
   type Periodo,
 } from '../../domain/value-objects/periodo';
+import { saldoInicialHoy } from './cuentas';
 import { categoriaDeTipo, cuentaActiva, horaAvisos, type Dependencias } from './dependencias';
 
 const VENTANA_DIAS = 60;
@@ -88,6 +89,8 @@ export type EntradaInicio = {
   readonly fechaReal: string;
   /** Lo que queda hoy en la bolsa Quincena. */
   readonly saldoHoy: number;
+  /** Lo que hay hoy en el efectivo de la quincena; opcional. */
+  readonly efectivoHoy?: number;
 };
 
 export type PreparacionInicio = {
@@ -317,6 +320,19 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         if (!existente) r.ocurrencias.insertarNuevas([ocurrencia]);
         r.movimientos.guardar(movimiento);
         r.ocurrencias.guardar({ ...ocurrencia, estado: 'PAGADA', movimientoId: movimiento.id });
+        if (entrada.efectivoHoy) {
+          const efectivo = r.cuentas
+            .listar()
+            .find((c) => c.tipo === 'EFECTIVO' && esDeLaQuincena(c));
+          if (!efectivo) {
+            throw new ErrorDominio('CUENTA_INVALIDA', 'No tienes una cuenta de efectivo');
+          }
+          r.cuentas.guardar({
+            ...efectivo,
+            saldoInicial: saldoInicialHoy(r, efectivo, entrada.efectivoHoy, hoy),
+            actualizadoEn: ahora,
+          });
+        }
         r.ajustes.guardar(CLAVE_INICIO_REGISTRO, hoy);
         return periodo;
       }),

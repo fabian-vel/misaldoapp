@@ -290,6 +290,24 @@ describe('cuentas', () => {
     ).toMatchObject({ nombre: 'Daviplata', saldoInicial: 2000 });
   });
 
+  test('el saldo de hoy ajusta el saldo inicial sin crear movimientos', () => {
+    ingresar(500000);
+    movimientos.transferirEntreCuentas({
+      monto: 100000,
+      cuentaOrigenId: BOLSA,
+      cuentaDestinoId: EFECTIVO,
+    });
+    cuentas.editarCuenta(EFECTIVO, { saldoHoy: 60000 });
+    expect(saldo(EFECTIVO)).toBe(60000);
+    expect(entorno.repos.cuentas.obtener(EFECTIVO)?.saldoInicial).toBe(-40000);
+    expect(entorno.repos.movimientos.listar()).toHaveLength(2);
+  });
+
+  test('la bolsa no acepta saldo de hoy y ninguna cuenta acepta uno negativo', () => {
+    expect(codigoDe(() => cuentas.editarCuenta(BOLSA, { saldoHoy: 1000 }))).toBe('CUENTA_INVALIDA');
+    expect(codigoDe(() => cuentas.editarCuenta(EFECTIVO, { saldoHoy: -1 }))).toBe('MONTO_INVALIDO');
+  });
+
   test('no archiva la bolsa ni una cuenta con saldo', () => {
     const cuenta = nuevaBilletera(1000);
     expect(codigoDe(() => cuentas.archivarCuenta(BOLSA))).toBe('CUENTA_INVALIDA');

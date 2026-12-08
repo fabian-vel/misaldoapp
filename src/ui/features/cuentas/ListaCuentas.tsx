@@ -93,21 +93,27 @@ function NuevaCuenta({ onCrear }: { onCrear: (entrada: EntradaCuenta) => void })
   );
 }
 
-function Renombrar({
+export type CambiosCuenta = { nombre: string; saldoHoy?: number };
+
+function EditarCuenta({
   cuenta,
   onGuardar,
   onCancelar,
 }: {
   cuenta: CuentaConSaldo;
-  onGuardar: (nombre: string) => void;
+  onGuardar: (cambios: CambiosCuenta) => void;
   onCancelar: () => void;
 }) {
+  const esBolsa = cuenta.tipo === 'QUINCENA';
   const [nombre, setNombre] = useState(cuenta.nombre);
+  const [saldo, setSaldo] = useState(String(Math.max(cuenta.saldo, 0)));
   const [error, setError] = useState<string | null>(null);
 
   const guardar = () => {
     try {
-      onGuardar(nombre);
+      // Solo se envía el saldo si cambió: así no se toca el saldo inicial sin necesidad.
+      const saldoHoy = Number(saldo || '0');
+      onGuardar(esBolsa || saldoHoy === cuenta.saldo ? { nombre } : { nombre, saldoHoy });
     } catch (e) {
       if (!(e instanceof ErrorDominio)) console.error(e);
       setError(e instanceof ErrorDominio ? e.message : 'No se pudo guardar. Intenta de nuevo.');
@@ -125,8 +131,11 @@ function Renombrar({
           className="h-12 rounded-tile border border-border bg-bg px-4 font-body text-[15px] text-text"
         />
       </View>
+      {esBolsa ? null : (
+        <CampoMonto etiqueta="¿Cuánto tienes hoy?" digitos={saldo} onChange={setSaldo} />
+      )}
       {error ? <Text className="font-body text-[13px] text-text">{error}</Text> : null}
-      <BotonPrincipal etiqueta="Guardar nombre" onPress={guardar} deshabilitado={!nombre.trim()} />
+      <BotonPrincipal etiqueta="Guardar" onPress={guardar} deshabilitado={!nombre.trim()} />
       <Pressable accessibilityRole="button" onPress={onCancelar} className="items-center py-2">
         <Text className="font-body-medium text-[14px] text-text-muted">Cancelar</Text>
       </Pressable>
@@ -139,10 +148,10 @@ type Props = {
   cuentas: readonly CuentaConSaldo[];
   onCrear: (entrada: EntradaCuenta) => void;
   onTransferir: () => void;
-  onRenombrar: (id: string, nombre: string) => void;
+  onEditar: (id: string, cambios: CambiosCuenta) => void;
 };
 
-export function ListaCuentas({ total, cuentas, onCrear, onTransferir, onRenombrar }: Props) {
+export function ListaCuentas({ total, cuentas, onCrear, onTransferir, onEditar }: Props) {
   const [creando, setCreando] = useState(false);
   const [editando, setEditando] = useState<CuentaConSaldo | null>(null);
 
@@ -182,11 +191,11 @@ export function ListaCuentas({ total, cuentas, onCrear, onTransferir, onRenombra
         </Card>
 
         {editando ? (
-          <Renombrar
+          <EditarCuenta
             key={editando.id}
             cuenta={editando}
-            onGuardar={(nombre) => {
-              onRenombrar(editando.id, nombre);
+            onGuardar={(cambios) => {
+              onEditar(editando.id, cambios);
               setEditando(null);
             }}
             onCancelar={() => setEditando(null)}

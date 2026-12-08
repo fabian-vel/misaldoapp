@@ -21,11 +21,16 @@ export function FormularioInicioQuincena({ preparacion, onEmpezar, onTodaviaNo }
     fechasPosibles.includes(pagoProgramado) ? pagoProgramado : fechasPosibles[0],
   );
   const [digitos, setDigitos] = useState('');
+  const [efectivo, setEfectivo] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const empezar = () => {
     try {
-      onEmpezar({ fechaReal: fecha, saldoHoy: Number(digitos) });
+      onEmpezar({
+        fechaReal: fecha,
+        saldoHoy: Number(digitos),
+        ...(efectivo ? { efectivoHoy: Number(efectivo) } : {}),
+      });
     } catch (e) {
       if (!(e instanceof ErrorDominio)) console.error(e);
       setError(e instanceof ErrorDominio ? e.message : 'No se pudo guardar. Intenta de nuevo.');
@@ -58,7 +63,12 @@ export function FormularioInicioQuincena({ preparacion, onEmpezar, onTodaviaNo }
           }))}
         />
       ) : null}
-      <CampoMonto etiqueta="¿Cuánto te queda hoy?" digitos={digitos} onChange={setDigitos} />
+      <CampoMonto
+        etiqueta="¿Cuánto te queda hoy en la cuenta del sueldo?"
+        digitos={digitos}
+        onChange={setDigitos}
+      />
+      <CampoMonto etiqueta="¿Y en efectivo? (opcional)" digitos={efectivo} onChange={setEfectivo} />
       {error ? <Text className="font-body text-[13px] text-text">{error}</Text> : null}
       <BotonPrincipal etiqueta="Empezar" onPress={empezar} deshabilitado={!digitos} />
       <Pressable

@@ -121,7 +121,7 @@ test('ListaCuentas muestra el total y crea una cuenta', async () => {
       cuentas={cuentas}
       onCrear={onCrear}
       onTransferir={jest.fn()}
-      onRenombrar={jest.fn()}
+      onEditar={jest.fn()}
     />,
   );
   expect(screen.getByText('$ 520.000')).toBeTruthy();
@@ -139,20 +139,39 @@ test('ListaCuentas muestra el total y crea una cuenta', async () => {
   });
 });
 
-test('ListaCuentas renombra la bolsa de la quincena al tocarla', async () => {
-  const onRenombrar = jest.fn();
+test('ListaCuentas cambia el saldo de hoy de una billetera', async () => {
+  const onEditar = jest.fn();
   await render(
     <ListaCuentas
       total={crearDinero(520000)}
       cuentas={cuentas}
       onCrear={jest.fn()}
       onTransferir={jest.fn()}
-      onRenombrar={onRenombrar}
+      onEditar={onEditar}
+    />,
+  );
+  await fireEvent.press(screen.getByRole('button', { name: /Nequi/ }));
+  expect(screen.getByDisplayValue('$ 20.000')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('¿Cuánto tienes hoy?'), '50000');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+  expect(onEditar).toHaveBeenCalledWith('n', { nombre: 'Nequi', saldoHoy: 50000 });
+});
+
+test('ListaCuentas renombra la bolsa de la quincena al tocarla', async () => {
+  const onEditar = jest.fn();
+  await render(
+    <ListaCuentas
+      total={crearDinero(520000)}
+      cuentas={cuentas}
+      onCrear={jest.fn()}
+      onTransferir={jest.fn()}
+      onEditar={onEditar}
     />,
   );
   await fireEvent.press(screen.getByRole('button', { name: /Quincena/ }));
   await fireEvent.changeText(screen.getByLabelText('Nuevo nombre'), 'Débito Bancolombia');
-  await fireEvent.press(screen.getByRole('button', { name: 'Guardar nombre' }));
-  expect(onRenombrar).toHaveBeenCalledWith('q', 'Débito Bancolombia');
+  expect(screen.queryByLabelText('¿Cuánto tienes hoy?')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+  expect(onEditar).toHaveBeenCalledWith('q', { nombre: 'Débito Bancolombia' });
   expect(screen.queryByLabelText('Nuevo nombre')).toBeNull();
 });

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import type { EntradaCuenta } from '@/application/use-cases/cuentas';
 import { casos } from '@/di/contenedor';
 import { Screen } from '@/ui/components/Screen';
-import { ListaCuentas } from '@/ui/features/cuentas/ListaCuentas';
+import { ListaCuentas, type CambiosCuenta } from '@/ui/features/cuentas/ListaCuentas';
 import { useConsulta } from '@/ui/hooks/use-consulta';
 
 const leerCuentas = () => casos().consultas.obtenerCuentas();
@@ -16,8 +16,8 @@ export default function CuentasScreen() {
     recargar();
   };
 
-  const renombrar = (id: string, nombre: string) => {
-    casos().cuentas.editarCuenta(id, { nombre });
+  const editar = (id: string, cambios: CambiosCuenta) => {
+    casos().cuentas.editarCuenta(id, cambios);
     recargar();
   };
 
@@ -28,7 +28,7 @@ export default function CuentasScreen() {
         cuentas={cuentas}
         onCrear={crear}
         onTransferir={() => router.push('/transferir')}
-        onRenombrar={renombrar}
+        onEditar={editar}
       />
     </Screen>
   );

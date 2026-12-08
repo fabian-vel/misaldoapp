@@ -45,6 +45,14 @@ export const saldoGrupo = (
     cuentas.reduce((total, cuenta) => sumarDinero(total, cuenta.saldoInicial), crearDinero(0)),
   );
 
+/** Saldo inicial con el que la cuenta tiene hoy `saldoHoy`, dados sus movimientos hasta hoy. */
+export const saldoInicialPara = (
+  cuentaId: string,
+  saldoHoy: Dinero,
+  movimientos: readonly MovimientoSaldo[],
+): Dinero =>
+  crearDinero(saldoHoy - saldoCuenta({ id: cuentaId, saldoInicial: crearDinero(0) }, movimientos));
+
 export const saldoCuenta = (cuenta: CuentaSaldo, movimientos: readonly MovimientoSaldo[]): Dinero =>
   movimientos.reduce(
     (saldo, movimiento) => sumarDinero(saldo, efectoEnCuenta(movimiento, cuenta.id)),

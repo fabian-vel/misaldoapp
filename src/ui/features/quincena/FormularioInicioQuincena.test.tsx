@@ -21,9 +21,20 @@ test('empieza con la fecha elegida y lo que queda hoy', async () => {
   expect(screen.getByText('¿Ya te llegó la quincena del 30 nov?')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Empezar' })).toBeDisabled();
   await fireEvent.press(screen.getByText('Llegó el 29 nov'));
-  await fireEvent.changeText(screen.getByLabelText('¿Cuánto te queda hoy?'), '850000');
+  await fireEvent.changeText(
+    screen.getByLabelText('¿Cuánto te queda hoy en la cuenta del sueldo?'),
+    '850000',
+  );
   await fireEvent.press(screen.getByRole('button', { name: 'Empezar' }));
   expect(onEmpezar).toHaveBeenCalledWith({ fechaReal: '2026-11-29', saldoHoy: 850000 });
+
+  await fireEvent.changeText(screen.getByLabelText('¿Y en efectivo? (opcional)'), '120000');
+  await fireEvent.press(screen.getByRole('button', { name: 'Empezar' }));
+  expect(onEmpezar).toHaveBeenLastCalledWith({
+    fechaReal: '2026-11-29',
+    saldoHoy: 850000,
+    efectivoHoy: 120000,
+  });
 });
 
 test('muestra el error del dominio', async () => {
@@ -37,7 +48,10 @@ test('muestra el error del dominio', async () => {
       onTodaviaNo={jest.fn()}
     />,
   );
-  await fireEvent.changeText(screen.getByLabelText('¿Cuánto te queda hoy?'), '5');
+  await fireEvent.changeText(
+    screen.getByLabelText('¿Cuánto te queda hoy en la cuenta del sueldo?'),
+    '5',
+  );
   await fireEvent.press(screen.getByRole('button', { name: 'Empezar' }));
   expect(screen.getByText('El monto debe ser mayor que cero')).toBeTruthy();
 });

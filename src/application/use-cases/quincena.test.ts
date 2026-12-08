@@ -673,6 +673,19 @@ describe('empezar con la quincena en curso', () => {
     expect(entorno.repos.ajustes.obtener('inicio_registro')).toBe('2026-12-04');
   });
 
+  test('también registra lo que hay en efectivo y lo suma al disponible', () => {
+    quincena.iniciarQuincenaEnCurso({
+      fechaReal: '2026-11-30',
+      saldoHoy: 850000,
+      efectivoHoy: 120000,
+    });
+    expect(disponible()).toBe(970000);
+    const efectivo = crearConsultas(entorno.dependencias)
+      .obtenerCuentas()
+      .cuentas.find((c) => c.id === 'cuenta-efectivo');
+    expect(efectivo?.saldo).toBe(120000);
+  });
+
   test('el siguiente sueldo cierra esa quincena con su sobrante', () => {
     quincena.iniciarQuincenaEnCurso({ fechaReal: '2026-11-29', saldoHoy: 850000 });
     gastar(50000);
