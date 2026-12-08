@@ -3,6 +3,7 @@ import { saldoCuenta } from '../../domain/services/saldos';
 import { crearConsultas } from './consultas';
 import { crearDeudasEnEntorno } from './deudas-prueba';
 import { codigoDe } from './entorno-prueba';
+import { crearCasosMovimientos } from './movimientos';
 import { crearCasosPagosProgramados } from './pagos-programados';
 import { crearCasosQuincena } from './quincena';
 
@@ -127,4 +128,37 @@ test('no se puede marcar dos veces', () => {
   pagos.marcarOcurrenciaPagada(ocurrencia.id);
   expect(codigoDe(() => pagos.marcarOcurrenciaPagada(ocurrencia.id))).toBe('OCURRENCIA_INVALIDA');
   expect(p.entorno.repos.movimientos.listar()).toHaveLength(1);
+});
+
+describe('borrar el movimiento desde la lista', () => {
+  const movimientos = () => crearCasosMovimientos(p.entorno.dependencias);
+
+  test('un pago programado vuelve a quedar pendiente', () => {
+    const regla = netflix();
+    const ocurrencia = pendienteDe(regla.id);
+    const gasto = pagos.marcarOcurrenciaPagada(ocurrencia.id);
+    movimientos().eliminarMovimiento(gasto.id);
+    expect(disponible()).toBe(0);
+    expect(p.entorno.repos.ocurrencias.obtener(ocurrencia.id)).toMatchObject({
+      estado: 'PENDIENTE',
+      movimientoId: null,
+    });
+  });
+
+  test('un pago de deuda usa el deshacer de la deuda', () => {
+    const deuda = p.deudas.crearDeuda({
+      nombre: 'Moto',
+      tipo: 'PRESTAMO',
+      saldoActual: 300000,
+      cuota: 100000,
+      diaPago: 25,
+    });
+    const pago = p.deudas.registrarPagoDeuda({ deudaId: deuda.id, monto: 100000 });
+    movimientos().eliminarMovimiento(pago.id);
+    expect(p.deudas.obtenerDetalleDeuda(deuda.id).saldo).toBe(300000);
+    expect(disponible()).toBe(0);
+    expect(p.entorno.repos.ocurrencias.listarPendientes().map((o) => o.fecha)).toContain(
+      '2026-11-25',
+    );
+  });
 });

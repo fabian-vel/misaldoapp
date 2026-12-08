@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import type { DatosInicio } from '@/application/use-cases/consultas';
+import type { DatosInicio, MovimientoReciente } from '@/application/use-cases/consultas';
 import type { ResumenQuincena } from '@/domain/services/resumen-quincena';
 import { crearDinero, formatearDinero } from '@/domain/value-objects/dinero';
 import { Amount } from '@/ui/components/Amount';
@@ -46,6 +46,8 @@ type Props = {
   onConfigurarSueldo: () => void;
   onVerGastos: () => void;
   onEmpezarQuincena: () => void;
+  /** Tocar un movimiento reciente: ver y eliminar. */
+  onMovimiento: (movimiento: MovimientoReciente) => void;
 };
 
 export function ResumenInicio({
@@ -55,6 +57,7 @@ export function ResumenInicio({
   onConfigurarSueldo,
   onVerGastos,
   onEmpezarQuincena,
+  onMovimiento,
 }: Props) {
   const { resumen, hoy } = datos;
   const { entro, salio, progreso } = totalesQuincena(resumen);
@@ -183,6 +186,7 @@ export function ResumenInicio({
               titulo={m.titulo}
               subtitulo={`${m.cuenta} · ${formatearFechaRelativa(m.fecha, hoy)}`}
               Icono={iconoPorNombre(m.icono)}
+              onPress={() => onMovimiento(m)}
               derecha={
                 <Amount
                   valor={m.monto}

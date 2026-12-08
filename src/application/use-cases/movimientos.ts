@@ -1,10 +1,11 @@
-import type { MedioPago, Movimiento } from '../../domain/entities/movimiento';
+import type { MedioPago, Movimiento, TipoMovimiento } from '../../domain/entities/movimiento';
 import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { Reloj } from '../../domain/ports/reloj';
 import type { Repositorios } from '../../domain/ports/repositorios';
 import { saldoCuenta } from '../../domain/services/saldos';
 import { crearMonto, type Dinero } from '../../domain/value-objects/dinero';
 import { crearFecha, type Fecha } from '../../domain/value-objects/fecha';
+import { crearCasosDeudas } from './deudas';
 import { validarFechaRegistro } from './quincena';
 import { categoriaDeTipo, cuentaActiva, type Dependencias } from './dependencias';
 
@@ -41,13 +42,15 @@ export type CambiosMovimiento = {
   readonly medioPago?: MedioPago | null;
 };
 
+const EDITABLES: readonly TipoMovimiento[] = ['GASTO', 'INGRESO', 'DESCUENTO', 'TRANSFERENCIA'];
+
 const esPagoPrincipal = (r: Repositorios, m: Movimiento): boolean =>
   m.ocurrenciaId !== null && r.ocurrencias.obtener(m.ocurrenciaId)?.movimientoId === m.id;
 
 function obtenerEditable(r: Repositorios, id: string): Movimiento {
   const movimiento = r.movimientos.obtener(id);
   if (!movimiento) throw new ErrorDominio('MOVIMIENTO_NO_ENCONTRADO', 'El movimiento no existe');
-  if (!['GASTO', 'INGRESO', 'DESCUENTO', 'TRANSFERENCIA'].includes(movimiento.tipo)) {
+  if (!EDITABLES.includes(movimiento.tipo)) {
     throw new ErrorDominio('MOVIMIENTO_PROTEGIDO', 'Este movimiento se gestiona desde su deuda');
   }
   return movimiento;
@@ -78,7 +81,9 @@ function validarTransferencia(
   }
 }
 
-export function crearCasosMovimientos({ unidad, reloj, generarId }: Dependencias) {
+export function crearCasosMovimientos(dependencias: Dependencias) {
+  const { unidad, reloj, generarId } = dependencias;
+  const deudas = crearCasosDeudas(dependencias);
   return {
     registrarMovimiento: (entrada: EntradaMovimiento): Movimiento =>
       unidad.ejecutar((r) => {
@@ -188,16 +193,28 @@ export function crearCasosMovimientos({ unidad, reloj, generarId }: Dependencias
         return movimiento;
       }),
 
-    eliminarMovimiento: (id: string): void =>
+    /** Punto único para borrar cualquier movimiento; los de deudas usan su propio deshacer. */
+    eliminarMovimiento: (id: string): void => {
+      const tipo = unidad.ejecutar((r) => r.movimientos.obtener(id)?.tipo);
+      if (tipo && !EDITABLES.includes(tipo)) {
+        deudas.eliminarMovimientoDeuda(id);
+        return;
+      }
       unidad.ejecutar((r) => {
         const movimiento = obtenerEditable(r, id);
         if (esPagoPrincipal(r, movimiento)) {
-          throw new ErrorDominio(
-            'MOVIMIENTO_PROTEGIDO',
-            'Para borrar el sueldo, deshaz la confirmación',
-          );
+          const ocurrencia = r.ocurrencias.obtener(movimiento.ocurrenciaId ?? '');
+          if (!ocurrencia || r.reglas.obtener(ocurrencia.reglaId)?.esSueldo) {
+            throw new ErrorDominio(
+              'MOVIMIENTO_PROTEGIDO',
+              'Para borrar el sueldo, deshaz la confirmación',
+            );
+          }
+          // Un pago programado vuelve a quedar pendiente, como al desmarcarlo.
+          r.ocurrencias.guardar({ ...ocurrencia, estado: 'PENDIENTE', movimientoId: null });
         }
         r.movimientos.eliminar(id);
-      }),
+      });
+    },
   };
 }

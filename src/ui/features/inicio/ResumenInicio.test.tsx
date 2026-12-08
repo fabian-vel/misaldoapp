@@ -66,6 +66,8 @@ const datos = (cambios: Partial<DatosInicio> = {}): DatosInicio => ({
   ...cambios,
 });
 
+const onMovimiento = jest.fn();
+
 test('muestra disponible, días para el sueldo y estado vacío', async () => {
   await render(
     <ResumenInicio
@@ -74,6 +76,7 @@ test('muestra disponible, días para el sueldo y estado vacío', async () => {
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
+      onMovimiento={onMovimiento}
       datos={datos()}
     />,
   );
@@ -95,6 +98,7 @@ test('pide configurar el sueldo si no existe', async () => {
       onConfigurarSueldo={onConfigurarSueldo}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
+      onMovimiento={onMovimiento}
       datos={datos({ sueldoConfigurado: false })}
     />,
   );
@@ -111,6 +115,7 @@ test('avisa si el sueldo está atrasado', async () => {
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
+      onMovimiento={onMovimiento}
       datos={datos({ diasParaSueldo: -2 })}
     />,
   );
@@ -125,6 +130,7 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
+      onMovimiento={onMovimiento}
       datos={datos({
         cuentas: [{ id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', saldo: d(320000) }],
         proximosPagos: [
@@ -150,6 +156,8 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
   expect(screen.getByText('Netflix')).toBeTruthy();
   expect(screen.getByText('Quincena · Hoy')).toBeTruthy();
   expect(screen.getByText('− $ 86.400')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Mercado'));
+  expect(onMovimiento).toHaveBeenCalledWith(expect.objectContaining({ id: 'm' }));
 });
 
 test('ofrece confirmar la quincena cuando ya llegó', async () => {
@@ -161,6 +169,7 @@ test('ofrece confirmar la quincena cuando ya llegó', async () => {
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
+      onMovimiento={onMovimiento}
       datos={datos({
         sueldoPorConfirmar: { fecha: crearFecha('2026-11-30'), monto: crearMonto(3200000) },
       })}
@@ -180,6 +189,7 @@ test('ofrece empezar con la quincena en curso', async () => {
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={onEmpezarQuincena}
+      onMovimiento={onMovimiento}
       datos={datos({ inicioPendiente: crearFecha('2026-11-15') })}
     />,
   );
