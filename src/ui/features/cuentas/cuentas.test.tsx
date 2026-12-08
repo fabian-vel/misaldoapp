@@ -86,6 +86,7 @@ test('ListaCuentas muestra el total y crea una cuenta', async () => {
       cuentas={cuentas}
       onCrear={onCrear}
       onTransferir={jest.fn()}
+      onRenombrar={jest.fn()}
     />,
   );
   expect(screen.getByText('$ 520.000')).toBeTruthy();
@@ -99,4 +100,22 @@ test('ListaCuentas muestra el total y crea una cuenta', async () => {
     tipo: 'AHORRO',
     saldoInicial: 15000,
   });
+});
+
+test('ListaCuentas renombra la bolsa de la quincena al tocarla', async () => {
+  const onRenombrar = jest.fn();
+  await render(
+    <ListaCuentas
+      total={crearDinero(520000)}
+      cuentas={cuentas}
+      onCrear={jest.fn()}
+      onTransferir={jest.fn()}
+      onRenombrar={onRenombrar}
+    />,
+  );
+  await fireEvent.press(screen.getByRole('button', { name: /Quincena/ }));
+  await fireEvent.changeText(screen.getByLabelText('Nuevo nombre'), 'Débito Bancolombia');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar nombre' }));
+  expect(onRenombrar).toHaveBeenCalledWith('q', 'Débito Bancolombia');
+  expect(screen.queryByLabelText('Nuevo nombre')).toBeNull();
 });

@@ -16,6 +16,11 @@ export default function CuentasScreen() {
     recargar();
   };
 
+  const renombrar = (id: string, nombre: string) => {
+    casos().cuentas.editarCuenta(id, { nombre });
+    recargar();
+  };
+
   return (
     <Screen titulo="Cuentas" alVolver={() => router.back()}>
       <ListaCuentas
@@ -23,6 +28,7 @@ export default function CuentasScreen() {
         cuentas={cuentas}
         onCrear={crear}
         onTransferir={() => router.push('/transferir')}
+        onRenombrar={renombrar}
       />
     </Screen>
   );

@@ -15,7 +15,11 @@ beforeEach(() => {
   quincena = crearCasosQuincena(entorno.dependencias);
   consultas = crearConsultas(entorno.dependencias);
   movimientos = crearCasosMovimientos(entorno.dependencias);
-  quincena.configurarSueldo({ montoQuincena: 3000000, montoFinDeMes: 3200000 });
+  quincena.configurarSueldo({
+    medioPago: 'DEBITO',
+    montoQuincena: 3000000,
+    montoFinDeMes: 3200000,
+  });
 });
 afterEach(() => entorno.cerrar());
 

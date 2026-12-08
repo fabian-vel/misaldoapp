@@ -1,4 +1,9 @@
-import type { Movimiento, MovimientoSaldo } from '../../domain/entities/movimiento';
+import {
+  MEDIOS_PAGO,
+  type MedioPago,
+  type Movimiento,
+  type MovimientoSaldo,
+} from '../../domain/entities/movimiento';
 import type { Ocurrencia } from '../../domain/entities/ocurrencia';
 import type { ReglaRecurrencia } from '../../domain/entities/regla-recurrencia';
 import { ErrorDominio } from '../../domain/errors/error-dominio';
@@ -30,10 +35,13 @@ const VENTANA_DIAS = 60;
 const CATEGORIA_SUELDO = 'cat-ingreso-sueldo';
 /** Día en que se empezó a usar la app: lo gastado antes ya está en el saldo inicial. */
 export const CLAVE_INICIO_REGISTRO = 'inicio_registro';
+/** Cómo llega el sueldo (débito, efectivo…); se aplica desde la siguiente confirmación. */
+const CLAVE_MEDIO_SUELDO = 'medio_sueldo';
 
 export type EntradaSueldo = {
   readonly montoQuincena: number;
   readonly montoFinDeMes: number;
+  readonly medioPago: MedioPago;
 };
 
 export type Novedad = {
@@ -53,6 +61,7 @@ export type EntradaConfirmacion = {
 export type ConfiguracionSueldo = {
   readonly montoQuincena: Dinero | null;
   readonly montoFinDeMes: Dinero | null;
+  readonly medioPago: MedioPago | null;
   readonly proximos: readonly { id: string; fecha: Fecha; monto: Dinero }[];
 };
 
@@ -76,6 +85,23 @@ export type PreparacionConfirmacion = {
 
 const reglasSueldo = (r: Repositorios): ReglaRecurrencia[] =>
   r.reglas.listarActivas().filter((regla) => regla.esSueldo);
+
+const leerMedioSueldo = (r: Repositorios): MedioPago | null => {
+  const valor = r.ajustes.obtener(CLAVE_MEDIO_SUELDO);
+  return MEDIOS_PAGO.find((m) => m === valor) ?? null;
+};
+
+/** Antes de registrar un sueldo hay que saber cómo llega. */
+function medioSueldo(r: Repositorios): MedioPago {
+  const medio = leerMedioSueldo(r);
+  if (!medio) {
+    throw new ErrorDominio(
+      'REGLA_INVALIDA',
+      'Primero elige cómo te llega el sueldo en Ajustes → Sueldo y días de pago',
+    );
+  }
+  return medio;
+}
 
 const reglaSueldoDelDia = (r: Repositorios, dia: DiaMes): ReglaRecurrencia | undefined =>
   reglasSueldo(r).find(
@@ -188,6 +214,10 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
 
     configurarSueldo: (entrada: EntradaSueldo): void =>
       unidad.ejecutar((r) => {
+        if (!MEDIOS_PAGO.includes(entrada.medioPago)) {
+          throw new ErrorDominio('REGLA_INVALIDA', 'Elige cómo te llega el sueldo');
+        }
+        r.ajustes.guardar(CLAVE_MEDIO_SUELDO, entrada.medioPago);
         guardarReglaSueldo(r, 15, crearMonto(entrada.montoQuincena));
         guardarReglaSueldo(r, 'ULTIMO', crearMonto(entrada.montoFinDeMes));
         generar(r);
@@ -250,7 +280,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
           deudaId: null,
           ocurrenciaId: ocurrencia.id,
           nota: 'Saldo al empezar a usar MiSaldo+',
-          medioPago: null,
+          medioPago: medioSueldo(r),
           creadoEn: ahora,
           actualizadoEn: ahora,
         };
@@ -307,6 +337,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         return {
           montoQuincena: reglaSueldoDelDia(r, 15)?.monto ?? null,
           montoFinDeMes: reglaSueldoDelDia(r, 'ULTIMO')?.monto ?? null,
+          medioPago: leerMedioSueldo(r),
           proximos: r.ocurrencias
             .listarPendientes()
             .filter((o) => ids.includes(o.reglaId))
@@ -368,6 +399,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
           monto,
           categoriaId: regla.categoriaId,
           nota: null,
+          medioPago: medioSueldo(r),
         };
         r.movimientos.guardar(principal);
         for (const novedad of entrada.novedades ?? []) {

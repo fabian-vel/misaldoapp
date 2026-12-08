@@ -42,7 +42,11 @@ beforeEach(() => {
   entorno = crearEntorno('2026-11-14');
   quincena = crearCasosQuincena(entorno.dependencias);
   movimientos = crearCasosMovimientos(entorno.dependencias);
-  quincena.configurarSueldo({ montoQuincena: 3000000, montoFinDeMes: 3200000 });
+  quincena.configurarSueldo({
+    medioPago: 'DEBITO',
+    montoQuincena: 3000000,
+    montoFinDeMes: 3200000,
+  });
 });
 afterEach(() => entorno.cerrar());
 
@@ -88,7 +92,11 @@ describe('configurarSueldo y generarOcurrencias', () => {
   test('reconfigurar cambia solo las futuras y no crea reglas nuevas', () => {
     confirmar('2026-11-15');
     entorno.irA('2026-11-20');
-    quincena.configurarSueldo({ montoQuincena: 3500000, montoFinDeMes: 3600000 });
+    quincena.configurarSueldo({
+      medioPago: 'DEBITO',
+      montoQuincena: 3500000,
+      montoFinDeMes: 3600000,
+    });
 
     expect(entorno.repos.reglas.listarActivas()).toHaveLength(2);
     expect(pendiente('2026-11-30').monto).toBe(3600000);
@@ -106,9 +114,9 @@ describe('configurarSueldo y generarOcurrencias', () => {
   ])('rechaza montos %d y %d sin guardar nada a medias', (montoQuincena, montoFinDeMes) => {
     const otro = crearEntorno('2026-11-14');
     const casos = crearCasosQuincena(otro.dependencias);
-    expect(codigoDe(() => casos.configurarSueldo({ montoQuincena, montoFinDeMes }))).toBe(
-      'MONTO_INVALIDO',
-    );
+    expect(
+      codigoDe(() => casos.configurarSueldo({ medioPago: 'DEBITO', montoQuincena, montoFinDeMes })),
+    ).toBe('MONTO_INVALIDO');
     expect(otro.repos.reglas.listarActivas()).toHaveLength(0);
     otro.cerrar();
   });
@@ -469,7 +477,11 @@ describe('empezar con la quincena en curso', () => {
     entorno = crearEntorno('2026-12-04');
     quincena = crearCasosQuincena(entorno.dependencias);
     movimientos = crearCasosMovimientos(entorno.dependencias);
-    quincena.configurarSueldo({ montoQuincena: 3000000, montoFinDeMes: 3200000 });
+    quincena.configurarSueldo({
+      medioPago: 'DEBITO',
+      montoQuincena: 3000000,
+      montoFinDeMes: 3200000,
+    });
   });
 
   test('ofrece el último pago antes de hoy y sus fechas posibles', () => {
@@ -530,5 +542,31 @@ describe('empezar con la quincena en curso', () => {
     expect(
       codigoDe(() => quincena.iniciarQuincenaEnCurso({ fechaReal: '2026-11-30', saldoHoy: 1 })),
     ).toBe('OCURRENCIA_INVALIDA');
+  });
+});
+
+describe('cómo llega el sueldo', () => {
+  test('el sueldo confirmado queda con el medio configurado', () => {
+    confirmar('2026-11-15');
+    const sueldo = entorno.repos.movimientos.listar().find((m) => m.tipo === 'INGRESO');
+    expect(sueldo?.medioPago).toBe('DEBITO');
+  });
+
+  test('sin medio no se puede confirmar ni empezar una quincena', () => {
+    // Sueldos configurados antes de existir el medio (datos ya guardados en el celular).
+    entorno.repos.ajustes.guardar('medio_sueldo', '');
+    expect(codigoDe(() => confirmar('2026-11-15'))).toBe('REGLA_INVALIDA');
+    entorno.irA('2026-11-20');
+    expect(
+      codigoDe(() => quincena.iniciarQuincenaEnCurso({ fechaReal: '2026-11-15', saldoHoy: 1 })),
+    ).toBe('REGLA_INVALIDA');
+  });
+
+  test('la bolsa se puede renombrar pero no archivar', () => {
+    const cuentas = crearCasosCuentas(entorno.dependencias);
+    const bolsa = entorno.repos.cuentas.obtenerBolsa();
+    cuentas.editarCuenta(bolsa.id, { nombre: 'Débito Bancolombia' });
+    expect(entorno.repos.cuentas.obtenerBolsa().nombre).toBe('Débito Bancolombia');
+    expect(codigoDe(() => cuentas.archivarCuenta(bolsa.id))).toBe('CUENTA_INVALIDA');
   });
 });

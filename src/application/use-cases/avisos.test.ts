@@ -16,6 +16,7 @@ afterEach(() => p.entorno.cerrar());
 
 const prepararDatos = () => {
   crearCasosQuincena(p.entorno.dependencias).configurarSueldo({
+    medioPago: 'DEBITO',
     montoQuincena: 3000000,
     montoFinDeMes: 3200000,
   });

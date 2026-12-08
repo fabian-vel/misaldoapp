@@ -2,14 +2,23 @@ import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import type { ConfiguracionSueldo, EntradaSueldo } from '@/application/use-cases/quincena';
+import type { MedioPago } from '@/domain/entities/movimiento';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
 import type { Dinero } from '@/domain/value-objects/dinero';
 import { Amount } from '@/ui/components/Amount';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { CampoMonto } from '@/ui/components/CampoMonto';
 import { Card } from '@/ui/components/Card';
+import { Chip } from '@/ui/components/Chip';
 import { ListRow } from '@/ui/components/ListRow';
 import { formatearFechaCorta } from '@/ui/formato';
+
+const MEDIOS: { valor: MedioPago; etiqueta: string }[] = [
+  { valor: 'DEBITO', etiqueta: 'Débito' },
+  { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
+  { valor: 'CONSIGNACION', etiqueta: 'Consignación' },
+  { valor: 'TRANSFERENCIA', etiqueta: 'Transferencia' },
+];
 
 const aDigitos = (monto: Dinero | null) => (monto ? String(monto) : '');
 
@@ -21,12 +30,18 @@ type Props = {
 export function FormularioSueldo({ configuracion, onGuardar }: Props) {
   const [quincena, setQuincena] = useState(aDigitos(configuracion.montoQuincena));
   const [finDeMes, setFinDeMes] = useState(aDigitos(configuracion.montoFinDeMes));
+  const [medio, setMedio] = useState<MedioPago | null>(configuracion.medioPago);
   const [mensaje, setMensaje] = useState<string | null>(null);
-  const valido = quincena !== '' && finDeMes !== '';
+  const valido = quincena !== '' && finDeMes !== '' && medio !== null;
 
   const guardar = () => {
+    if (!medio) return;
     try {
-      onGuardar({ montoQuincena: Number(quincena), montoFinDeMes: Number(finDeMes) });
+      onGuardar({
+        montoQuincena: Number(quincena),
+        montoFinDeMes: Number(finDeMes),
+        medioPago: medio,
+      });
       setMensaje('Listo. Tus próximas quincenas quedaron programadas.');
     } catch (error) {
       if (!(error instanceof ErrorDominio)) console.error(error);
@@ -48,6 +63,22 @@ export function FormularioSueldo({ configuracion, onGuardar }: Props) {
       </Text>
       <CampoMonto etiqueta="Quincena del 15" digitos={quincena} onChange={setQuincena} />
       <CampoMonto etiqueta="Quincena de fin de mes" digitos={finDeMes} onChange={setFinDeMes} />
+      <View className="gap-2">
+        <Text className="font-body text-[12px] text-text-muted">¿Cómo te llega?</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {MEDIOS.map((m) => (
+            <Chip
+              key={m.valor}
+              etiqueta={m.etiqueta}
+              seleccionado={medio === m.valor}
+              onPress={() => setMedio(m.valor)}
+            />
+          ))}
+        </View>
+        <Text className="font-body text-[12px] text-text-muted">
+          Si lo cambias, aplica desde la próxima quincena que confirmes.
+        </Text>
+      </View>
 
       <BotonPrincipal etiqueta="Guardar" onPress={guardar} deshabilitado={!valido} />
 

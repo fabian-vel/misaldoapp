@@ -36,7 +36,7 @@ describe('obtenerOpcionesRegistro', () => {
     gastar('cat-gasto-transporte');
     const quincena = crearCasosQuincena(entorno.dependencias);
     entorno.irA('2026-11-14');
-    quincena.configurarSueldo({ montoQuincena: 1000, montoFinDeMes: 1000 });
+    quincena.configurarSueldo({ medioPago: 'DEBITO', montoQuincena: 1000, montoFinDeMes: 1000 });
     entorno.irA('2026-11-15');
     const pendiente = entorno.repos.ocurrencias.listarPendientes()[0];
     quincena.confirmarSueldo({ ocurrenciaId: pendiente.id, monto: 1000, fechaReal: '2026-11-15' });
@@ -98,6 +98,7 @@ describe('obtenerInicio', () => {
 
   test('muestra próximos pagos sin incluir el sueldo', () => {
     crearCasosQuincena(entorno.dependencias).configurarSueldo({
+      medioPago: 'DEBITO',
       montoQuincena: 1000,
       montoFinDeMes: 1000,
     });

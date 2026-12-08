@@ -68,15 +68,58 @@ function NuevaCuenta({ onCrear }: { onCrear: (entrada: EntradaCuenta) => void })
   );
 }
 
+function Renombrar({
+  cuenta,
+  onGuardar,
+  onCancelar,
+}: {
+  cuenta: CuentaConSaldo;
+  onGuardar: (nombre: string) => void;
+  onCancelar: () => void;
+}) {
+  const [nombre, setNombre] = useState(cuenta.nombre);
+  const [error, setError] = useState<string | null>(null);
+
+  const guardar = () => {
+    try {
+      onGuardar(nombre);
+    } catch (e) {
+      if (!(e instanceof ErrorDominio)) console.error(e);
+      setError(e instanceof ErrorDominio ? e.message : 'No se pudo guardar. Intenta de nuevo.');
+    }
+  };
+
+  return (
+    <Card className="gap-4">
+      <View className="gap-1.5">
+        <Text className="font-body text-[12px] text-text-muted">Nuevo nombre</Text>
+        <TextInput
+          accessibilityLabel="Nuevo nombre"
+          value={nombre}
+          onChangeText={setNombre}
+          className="h-12 rounded-tile border border-border bg-bg px-4 font-body text-[15px] text-text"
+        />
+      </View>
+      {error ? <Text className="font-body text-[13px] text-text">{error}</Text> : null}
+      <BotonPrincipal etiqueta="Guardar nombre" onPress={guardar} deshabilitado={!nombre.trim()} />
+      <Pressable accessibilityRole="button" onPress={onCancelar} className="items-center py-2">
+        <Text className="font-body-medium text-[14px] text-text-muted">Cancelar</Text>
+      </Pressable>
+    </Card>
+  );
+}
+
 type Props = {
   total: Dinero;
   cuentas: readonly CuentaConSaldo[];
   onCrear: (entrada: EntradaCuenta) => void;
   onTransferir: () => void;
+  onRenombrar: (id: string, nombre: string) => void;
 };
 
-export function ListaCuentas({ total, cuentas, onCrear, onTransferir }: Props) {
+export function ListaCuentas({ total, cuentas, onCrear, onTransferir, onRenombrar }: Props) {
   const [creando, setCreando] = useState(false);
+  const [editando, setEditando] = useState<CuentaConSaldo | null>(null);
 
   return (
     <View className="flex-1">
@@ -98,6 +141,7 @@ export function ListaCuentas({ total, cuentas, onCrear, onTransferir }: Props) {
               titulo={cuenta.nombre}
               subtitulo={NOMBRE_TIPO[cuenta.tipo]}
               Icono={iconoPorNombre(cuenta.tipo === 'QUINCENA' ? 'banknote' : 'wallet')}
+              onPress={() => setEditando(cuenta)}
               derecha={
                 <Amount
                   valor={cuenta.saldo}
@@ -107,6 +151,18 @@ export function ListaCuentas({ total, cuentas, onCrear, onTransferir }: Props) {
             />
           ))}
         </Card>
+
+        {editando ? (
+          <Renombrar
+            key={editando.id}
+            cuenta={editando}
+            onGuardar={(nombre) => {
+              onRenombrar(editando.id, nombre);
+              setEditando(null);
+            }}
+            onCancelar={() => setEditando(null)}
+          />
+        ) : null}
 
         {creando ? (
           <NuevaCuenta

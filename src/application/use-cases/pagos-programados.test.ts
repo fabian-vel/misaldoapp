@@ -112,6 +112,7 @@ test('rechaza datos inválidos y no deja marcar el sueldo', () => {
   ).toBe('CATEGORIA_INVALIDA');
 
   crearCasosQuincena(p.entorno.dependencias).configurarSueldo({
+    medioPago: 'DEBITO',
     montoQuincena: 1000,
     montoFinDeMes: 1000,
   });

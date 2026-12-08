@@ -12,7 +12,11 @@ function conDatos() {
   const entorno = crearEntorno('2026-11-14');
   const quincena = crearCasosQuincena(entorno.dependencias);
   const movimientos = crearCasosMovimientos(entorno.dependencias);
-  quincena.configurarSueldo({ montoQuincena: 3000000, montoFinDeMes: 3200000 });
+  quincena.configurarSueldo({
+    medioPago: 'DEBITO',
+    montoQuincena: 3000000,
+    montoFinDeMes: 3200000,
+  });
   const confirmar = (real: string) => {
     entorno.irA(real);
     const p = quincena.prepararConfirmacion();
