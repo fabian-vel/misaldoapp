@@ -42,7 +42,7 @@ const pago = (id: string, deudaId: string, fecha: string): Movimiento => ({
   deudaId,
   ocurrenciaId: null,
   nota: null,
-  medioPago: 'CONSIGNACION',
+  medioPago: 'TRANSFERENCIA',
   creadoEn: 'x',
   actualizadoEn: 'x',
 });

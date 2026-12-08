@@ -90,7 +90,7 @@ describe('registrarPagoDeuda', () => {
     const pago = p.deudas.registrarPagoDeuda({
       deudaId: deuda.id,
       monto: 610000,
-      medioPago: 'CONSIGNACION',
+      medioPago: 'TRANSFERENCIA',
     });
 
     expect(disponible()).toBe(-610000);
@@ -101,7 +101,7 @@ describe('registrarPagoDeuda', () => {
       monto: 610000,
       saldoDespues: 8540000,
       cuenta: 'Quincena',
-      medioPago: 'CONSIGNACION',
+      medioPago: 'TRANSFERENCIA',
     });
     expect(p.entorno.repos.ocurrencias.obtener(pago.ocurrenciaId ?? '')?.estado).toBe('PAGADA');
   });

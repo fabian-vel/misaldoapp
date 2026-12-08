@@ -13,7 +13,8 @@ export const TIPOS_MOVIMIENTO = [
 ] as const;
 export type TipoMovimiento = (typeof TIPOS_MOVIMIENTO)[number];
 
-export const MEDIOS_PAGO = ['EFECTIVO', 'DEBITO', 'CONSIGNACION', 'TRANSFERENCIA'] as const;
+/** Cómo se pagó o dónde llega el sueldo; BILLETERA = billetera digital (Nequi, Daviplata). */
+export const MEDIOS_PAGO = ['EFECTIVO', 'DEBITO', 'TRANSFERENCIA', 'BILLETERA'] as const;
 export type MedioPago = (typeof MEDIOS_PAGO)[number];
 
 /** Lo que un movimiento aporta a los saldos. `monto` siempre es mayor que cero. */

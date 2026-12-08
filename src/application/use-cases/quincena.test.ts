@@ -89,6 +89,22 @@ describe('configurarSueldo y generarOcurrencias', () => {
     ]);
   });
 
+  test('el nombre opcional renombra la bolsa; vacío la deja igual', () => {
+    const base = {
+      medioPago: 'BILLETERA' as const,
+      montoQuincena: 3000000,
+      montoFinDeMes: 3200000,
+    };
+    quincena.configurarSueldo({ ...base, nombreBolsa: '  Nequi ' });
+    expect(entorno.repos.cuentas.obtenerBolsa().nombre).toBe('Nequi');
+    expect(quincena.obtenerConfiguracionSueldo()).toMatchObject({
+      medioPago: 'BILLETERA',
+      nombreBolsa: 'Nequi',
+    });
+    quincena.configurarSueldo({ ...base, nombreBolsa: '' });
+    expect(entorno.repos.cuentas.obtenerBolsa().nombre).toBe('Nequi');
+  });
+
   test('reconfigurar cambia solo las futuras y no crea reglas nuevas', () => {
     confirmar('2026-11-15');
     entorno.irA('2026-11-20');

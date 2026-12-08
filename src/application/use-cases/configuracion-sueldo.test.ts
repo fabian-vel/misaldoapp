@@ -10,6 +10,7 @@ test('devuelve los montos y las próximas quincenas pendientes', () => {
     montoQuincena: null,
     montoFinDeMes: null,
     medioPago: null,
+    nombreBolsa: 'Quincena',
     proximos: [],
   });
 

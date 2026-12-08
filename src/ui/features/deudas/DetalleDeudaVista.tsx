@@ -39,8 +39,8 @@ const TITULOS: Record<string, string> = {
 const MEDIOS: Record<string, string> = {
   EFECTIVO: 'Efectivo',
   DEBITO: 'Débito',
-  CONSIGNACION: 'Consignación',
   TRANSFERENCIA: 'Transferencia',
+  BILLETERA: 'Billetera digital',
 };
 
 function Tile({ etiqueta, valor }: { etiqueta: string; valor: string }) {

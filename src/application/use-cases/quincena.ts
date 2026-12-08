@@ -42,6 +42,8 @@ export type EntradaSueldo = {
   readonly montoQuincena: number;
   readonly montoFinDeMes: number;
   readonly medioPago: MedioPago;
+  /** Nombre de la bolsa Quincena (ej. "Débito Bancolombia"); vacío la deja como está. */
+  readonly nombreBolsa?: string;
 };
 
 export type Novedad = {
@@ -75,6 +77,7 @@ export type ConfiguracionSueldo = {
   readonly montoQuincena: Dinero | null;
   readonly montoFinDeMes: Dinero | null;
   readonly medioPago: MedioPago | null;
+  readonly nombreBolsa: string;
   readonly proximos: readonly { id: string; fecha: Fecha; monto: Dinero }[];
 };
 
@@ -234,6 +237,11 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
           throw new ErrorDominio('REGLA_INVALIDA', 'Elige cómo te llega el sueldo');
         }
         r.ajustes.guardar(CLAVE_MEDIO_SUELDO, entrada.medioPago);
+        const nombre = entrada.nombreBolsa?.trim();
+        const bolsa = r.cuentas.obtenerBolsa();
+        if (nombre && nombre !== bolsa.nombre) {
+          r.cuentas.guardar({ ...bolsa, nombre, actualizadoEn: reloj.ahora() });
+        }
         guardarReglaSueldo(r, 15, crearMonto(entrada.montoQuincena));
         guardarReglaSueldo(r, 'ULTIMO', crearMonto(entrada.montoFinDeMes));
         generar(r);
@@ -354,6 +362,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
           montoQuincena: reglaSueldoDelDia(r, 15)?.monto ?? null,
           montoFinDeMes: reglaSueldoDelDia(r, 'ULTIMO')?.monto ?? null,
           medioPago: leerMedioSueldo(r),
+          nombreBolsa: r.cuentas.obtenerBolsa().nombre,
           proximos: r.ocurrencias
             .listarPendientes()
             .filter((o) => ids.includes(o.reglaId))

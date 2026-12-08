@@ -47,7 +47,6 @@ const MEDIOS: { valor: MedioPago; etiqueta: string }[] = [
   { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
   { valor: 'DEBITO', etiqueta: 'Débito' },
   { valor: 'TRANSFERENCIA', etiqueta: 'Transferencia' },
-  { valor: 'CONSIGNACION', etiqueta: 'Consignación' },
 ];
 
 type Props = {

@@ -6,7 +6,13 @@ import { crearFecha } from '@/domain/value-objects/fecha';
 
 import { FormularioSueldo } from './FormularioSueldo';
 
-const vacia = { montoQuincena: null, montoFinDeMes: null, medioPago: null, proximos: [] };
+const vacia = {
+  montoQuincena: null,
+  montoFinDeMes: null,
+  medioPago: null,
+  nombreBolsa: 'Quincena',
+  proximos: [],
+};
 
 test('solo guarda con ambos montos y el medio elegido', async () => {
   const onGuardar = jest.fn();
@@ -20,12 +26,14 @@ test('solo guarda con ambos montos y el medio elegido', async () => {
   expect(screen.getByDisplayValue('$ 3.000.000')).toBeTruthy();
   expect(guardar).toBeDisabled();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Débito' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Cuenta bancaria' }));
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Débito Bancolombia');
   await fireEvent.press(guardar);
   expect(onGuardar).toHaveBeenCalledWith({
     montoQuincena: 3000000,
     montoFinDeMes: 3200000,
     medioPago: 'DEBITO',
+    nombreBolsa: 'Débito Bancolombia',
   });
   expect(screen.getByText('Guardado. Tus próximas quincenas quedaron programadas.')).toBeTruthy();
   expect(screen.queryByDisplayValue('$ 3.000.000')).toBeNull();
@@ -58,14 +66,16 @@ test('abre con los montos vacíos, conserva el medio y lista las próximas quinc
       configuracion={{
         montoQuincena: crearMonto(3000000),
         montoFinDeMes: crearMonto(3200000),
-        medioPago: 'CONSIGNACION',
+        medioPago: 'BILLETERA',
+        nombreBolsa: 'Nequi',
         proximos: [{ id: 'o1', fecha: crearFecha('2026-11-30'), monto: crearMonto(3200000) }],
       }}
       onGuardar={jest.fn()}
     />,
   );
   expect(screen.queryByDisplayValue('$ 3.000.000')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Consignación' })).toBeSelected();
+  expect(screen.getByRole('button', { name: 'Billetera digital' })).toBeSelected();
+  expect(screen.getByDisplayValue('Nequi')).toBeTruthy();
   expect(screen.getByText('30 nov')).toBeTruthy();
   expect(screen.getByText('+ $ 3.200.000')).toBeTruthy();
 });
