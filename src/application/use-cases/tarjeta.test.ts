@@ -227,3 +227,66 @@ describe('compras en curso', () => {
     ).toBe('DEUDA_INVALIDA');
   });
 });
+
+describe('pagar una deuda con la tarjeta', () => {
+  const prestamo = () =>
+    p.deudas.crearDeuda({
+      nombre: 'Moto',
+      tipo: 'PRESTAMO',
+      saldoActual: 300000,
+      cuota: 100000,
+      diaPago: 5,
+    });
+
+  test('es una compra en la tarjeta y un pago de la deuda, sin tocar la quincena', () => {
+    const tarjeta = visa();
+    const moto = prestamo();
+    const pago = p.deudas.registrarPagoDeuda({
+      deudaId: moto.id,
+      monto: 100000,
+      tarjetaId: tarjeta.id,
+      fecha: '2026-11-01',
+    });
+    expect(disponible()).toBe(0);
+    expect(pago).toMatchObject({ cuentaId: null, nota: 'Con Visa', medioPago: null });
+    expect(p.deudas.obtenerDetalleDeuda(moto.id)).toMatchObject({
+      saldo: 200000,
+      proximoPago: { fecha: '2027-01-05' },
+    });
+    expect(p.deudas.obtenerDetalleDeuda(tarjeta.id)).toMatchObject({
+      saldo: 100000,
+      historial: [{ tipo: 'COMPRA_CREDITO', nota: 'Pago de Moto' }],
+    });
+    expect(cuotasDe(tarjeta.reglaId)).toEqual(['2026-12-05 100000 PENDIENTE']);
+    expect(crearConsultas(p.entorno.dependencias).obtenerGastosDelMes().total).toBe(0);
+  });
+
+  test.each(['pago', 'compra'] as const)('deshacer la %s deshace los dos', (cual) => {
+    const tarjeta = visa();
+    const moto = prestamo();
+    const pago = p.deudas.registrarPagoDeuda({
+      deudaId: moto.id,
+      monto: 100000,
+      tarjetaId: tarjeta.id,
+    });
+    p.deudas.eliminarMovimientoDeuda(cual === 'pago' ? pago.id : (pago.relacionadoId ?? ''));
+    expect(p.entorno.repos.movimientos.listar()).toHaveLength(0);
+    expect(p.deudas.obtenerDetalleDeuda(moto.id).proximoPago?.fecha).toBe('2026-12-05');
+    expect(cuotasDe(tarjeta.reglaId)).toEqual([]);
+  });
+
+  test('no se paga una tarjeta con ella misma ni con algo que no es tarjeta', () => {
+    const tarjeta = visa();
+    const moto = prestamo();
+    expect(
+      codigoDe(() =>
+        p.deudas.registrarPagoDeuda({ deudaId: tarjeta.id, monto: 1000, tarjetaId: tarjeta.id }),
+      ),
+    ).toBe('DEUDA_INVALIDA');
+    expect(
+      codigoDe(() =>
+        p.deudas.registrarPagoDeuda({ deudaId: tarjeta.id, monto: 1000, tarjetaId: moto.id }),
+      ),
+    ).toBe('DEUDA_INVALIDA');
+  });
+});

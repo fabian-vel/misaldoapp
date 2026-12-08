@@ -143,7 +143,8 @@ test('un pago de deuda rellena la cuota y lleva cuenta y medio', async () => {
   await fireEvent.press(screen.getByRole('radio', { name: 'Pago' }));
   await fireEvent.press(screen.getByRole('radio', { name: 'Préstamo moto' }));
   expect(screen.getByText('$ 610.000')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Efectivo' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Nequi' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Transferencia' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Registrar pago' }));
 
   expect(onGuardar).toHaveBeenCalledWith({
@@ -151,10 +152,27 @@ test('un pago de deuda rellena la cuota y lleva cuenta y medio', async () => {
     datos: {
       deudaId: 'moto',
       monto: 610000,
-      cuentaId: 'cuenta-quincena',
-      medioPago: 'DEBITO',
+      cuentaId: 'nequi',
+      medioPago: 'TRANSFERENCIA',
       fecha: '2026-11-22',
     },
+  });
+});
+
+test('una deuda se puede pagar con otra tarjeta, pero no con ella misma', async () => {
+  const onGuardar = jest.fn();
+  await renderizar(onGuardar);
+  await fireEvent.press(screen.getByRole('radio', { name: 'Pago' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Visa' }));
+  expect(screen.queryByRole('button', { name: 'Visa (crédito)' })).toBeNull();
+
+  await fireEvent.press(screen.getByRole('radio', { name: 'Préstamo moto' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Visa (crédito)' }));
+  expect(screen.queryByText('¿Cómo pagaste?')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Registrar pago' }));
+  expect(onGuardar).toHaveBeenCalledWith({
+    clase: 'pago',
+    datos: { deudaId: 'moto', monto: 610000, tarjetaId: 'visa', fecha: '2026-11-22' },
   });
 });
 

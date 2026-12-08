@@ -74,6 +74,8 @@ export type EntradaPagoDeuda = {
   readonly ocurrenciaId?: string;
   /** Cuántas cuotas cubre el pago (las más antiguas); por defecto una. */
   readonly cuotas?: number;
+  /** Pagar con esta tarjeta de crédito: se registra como compra en ella y no toca ninguna cuenta. */
+  readonly tarjetaId?: string;
 };
 
 export type EntradaCompraCredito = {
@@ -346,6 +348,35 @@ export function crearCasosDeudas(dependencias: Dependencias) {
     return conCuota;
   };
 
+  const registrarCompra = (
+    r: Repositorios,
+    tarjeta: Deuda,
+    datos: {
+      monto: Dinero;
+      fecha: Fecha;
+      categoriaId: string | null;
+      nota: string | null;
+      cuotas: number;
+    },
+  ): Movimiento => {
+    const regla = tarjeta.reglaId ? r.reglas.obtener(tarjeta.reglaId) : null;
+    const movimiento: Movimiento = {
+      ...movimientoBase(reloj.ahora()),
+      ...datos,
+      id: generarId(),
+      tipo: 'COMPRA_CREDITO',
+      cuentaId: null,
+      deudaId: tarjeta.id,
+      // Se guarda al comprar: si luego cambia el corte, los extractos pasados no se mueven.
+      primeraCuota:
+        usaPlan(tarjeta) && regla?.fechas.frecuencia === 'MENSUAL'
+          ? primerMesDePago(datos.fecha, tarjeta.diaCorte, regla.fechas.dia)
+          : null,
+    };
+    r.movimientos.guardar(movimiento);
+    return movimiento;
+  };
+
   const movimientoBase = (ahora: string) => ({
     cuentaDestinoId: null,
     ocurrenciaId: null,
@@ -523,8 +554,12 @@ export function crearCasosDeudas(dependencias: Dependencias) {
     registrarPagoDeuda: (entrada: EntradaPagoDeuda): Movimiento => {
       const pago = unidad.ejecutar((r) => {
         const deuda = deudaVigente(r, entrada.deudaId);
-        const cuentaId = entrada.cuentaId ?? r.cuentas.obtenerBolsa().id;
-        cuentaActiva(r, cuentaId);
+        const tarjeta = entrada.tarjetaId ? deudaVigente(r, entrada.tarjetaId) : null;
+        if (tarjeta && (tarjeta.tipo !== 'TARJETA_CREDITO' || tarjeta.id === deuda.id)) {
+          throw invalida('Elige otra tarjeta de crédito para pagar esta deuda');
+        }
+        const cuentaId = tarjeta ? null : (entrada.cuentaId ?? r.cuentas.obtenerBolsa().id);
+        if (cuentaId) cuentaActiva(r, cuentaId);
         const cantidad = entrada.cuotas ?? 1;
         if (!Number.isInteger(cantidad) || cantidad < 1) {
           throw invalida('El número de cuotas debe ser un entero mayor que cero');
@@ -550,8 +585,18 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         }
         const cubiertas = entrada.ocurrenciaId ? [ocurrencia] : pendientes.slice(0, cantidad);
         const fecha = entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy();
-        validarFechaRegistro(r, reloj.hoy(), fecha);
+        // Con tarjeta no sale plata de la quincena, como cualquier compra a crédito.
+        if (!tarjeta) validarFechaRegistro(r, reloj.hoy(), fecha);
         const ahora = reloj.ahora();
+        const compra = tarjeta
+          ? registrarCompra(r, tarjeta, {
+              monto: crearMonto(entrada.monto),
+              fecha,
+              categoriaId: null,
+              nota: `Pago de ${deuda.nombre}`,
+              cuotas: 1,
+            })
+          : null;
         const movimiento: Movimiento = {
           ...movimientoBase(ahora),
           id: generarId(),
@@ -562,9 +607,16 @@ export function crearCasosDeudas(dependencias: Dependencias) {
           categoriaId: null,
           deudaId: deuda.id,
           ocurrenciaId: ocurrencia?.id ?? null,
-          medioPago: entrada.medioPago ?? null,
+          medioPago: tarjeta ? null : (entrada.medioPago ?? null),
+          nota: tarjeta ? `Con ${tarjeta.nombre}` : null,
+          relacionadoId: compra?.id ?? null,
         };
         r.movimientos.guardar(movimiento);
+        if (compra && tarjeta) {
+          // Ligados en los dos sentidos: deshacer cualquiera de los dos deshace la operación.
+          r.movimientos.guardar({ ...compra, relacionadoId: movimiento.id });
+          actualizarEstado(r, tarjeta.id, ahora, generarId);
+        }
         for (const cuota of cubiertas) {
           if (cuota) {
             r.ocurrencias.guardar({ ...cuota, estado: 'PAGADA', movimientoId: movimiento.id });
@@ -583,29 +635,14 @@ export function crearCasosDeudas(dependencias: Dependencias) {
           throw invalida('Solo se registran compras en tarjetas de crédito');
         }
         categoriaDeTipo(r, entrada.categoriaId, 'GASTO');
-        const cuotas = validarCuotas(entrada.cuotas ?? 1);
-        const fecha = entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy();
-        const regla = deuda.reglaId ? r.reglas.obtener(deuda.reglaId) : null;
-        const ahora = reloj.ahora();
-        const movimiento: Movimiento = {
-          ...movimientoBase(ahora),
-          id: generarId(),
-          tipo: 'COMPRA_CREDITO',
+        const movimiento = registrarCompra(r, deuda, {
           monto: crearMonto(entrada.monto),
-          fecha,
-          cuentaId: null,
+          fecha: entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy(),
           categoriaId: entrada.categoriaId,
-          deudaId: deuda.id,
           nota: entrada.nota ?? null,
-          cuotas,
-          // Se guarda al comprar: si luego cambia el corte, los extractos pasados no se mueven.
-          primeraCuota:
-            usaPlan(deuda) && regla?.fechas.frecuencia === 'MENSUAL'
-              ? primerMesDePago(fecha, deuda.diaCorte, regla.fechas.dia)
-              : null,
-        };
-        r.movimientos.guardar(movimiento);
-        actualizarEstado(r, deuda.id, ahora, generarId);
+          cuotas: validarCuotas(entrada.cuotas ?? 1),
+        });
+        actualizarEstado(r, deuda.id, reloj.ahora(), generarId);
         return movimiento;
       }),
 
@@ -653,13 +690,18 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         if (!TIPOS_DE_DEUDA.includes(movimiento.tipo) || !movimiento.deudaId) {
           throw new ErrorDominio('MOVIMIENTO_PROTEGIDO', 'Este movimiento no es de una deuda');
         }
-        // Se leen antes de borrar: la base deja su `movimiento_id` en null.
-        const cubiertas = r.ocurrencias.listarPorMovimiento(movimiento.id);
-        r.movimientos.eliminar(movimiento.id);
-        for (const ocurrencia of cubiertas) {
-          r.ocurrencias.guardar({ ...ocurrencia, estado: 'PENDIENTE', movimientoId: null });
+        const relacionado = movimiento.relacionadoId
+          ? r.movimientos.obtener(movimiento.relacionadoId)
+          : null;
+        for (const m of relacionado ? [movimiento, relacionado] : [movimiento]) {
+          // Se leen antes de borrar: la base deja su `movimiento_id` en null.
+          const cubiertas = r.ocurrencias.listarPorMovimiento(m.id);
+          r.movimientos.eliminar(m.id);
+          for (const ocurrencia of cubiertas) {
+            r.ocurrencias.guardar({ ...ocurrencia, estado: 'PENDIENTE', movimientoId: null });
+          }
+          if (m.deudaId) actualizarEstado(r, m.deudaId, reloj.ahora(), generarId);
         }
-        actualizarEstado(r, movimiento.deudaId, reloj.ahora(), generarId);
       });
       quincena.generarOcurrencias();
     },

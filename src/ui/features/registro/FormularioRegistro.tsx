@@ -104,20 +104,23 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
   const [cuotasCompra, setCuotasCompra] = useState(1);
 
   const esPago = tipo === 'PAGO';
-  // Las tarjetas solo aparecen como cuenta de un gasto: ese gasto es una compra a crédito.
+  const deuda = opciones.deudas.find((d) => d.id === deudaId) ?? opciones.deudas[0];
+  // Un gasto o un pago con tarjeta es una compra a crédito; una tarjeta no se paga con ella misma.
   const cuentas = [
     ...opciones.cuentas.map((c) => ({ ...c, credito: false })),
-    ...(tipo === 'GASTO'
-      ? opciones.tarjetas.map((t) => ({
-          id: t.id,
-          nombre: `${t.nombre} (crédito)`,
-          credito: true,
-          aCuotas: t.aCuotas,
-        }))
+    ...(tipo === 'GASTO' || esPago
+      ? opciones.tarjetas
+          .filter((t) => !esPago || t.id !== deuda?.id)
+          .map((t) => ({
+            id: t.id,
+            nombre: `${t.nombre} (crédito)`,
+            credito: true,
+            aCuotas: t.aCuotas,
+          }))
       : []),
   ];
   const cuentaElegida = cuentas[cuenta] ?? cuentas[0];
-  const conMedio = esPago || (tipo === 'GASTO' && !cuentaElegida?.credito);
+  const conMedio = (esPago || tipo === 'GASTO') && !cuentaElegida?.credito;
 
   const categorias = esPago ? [] : opciones.categorias[tipo];
   const categoria =
@@ -125,7 +128,6 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
     (esPago ? null : opciones.masUsada[tipo]) ??
     categorias[0]?.id ??
     null;
-  const deuda = opciones.deudas.find((d) => d.id === deudaId) ?? opciones.deudas[0];
   const monto = Number(digitos || '0');
   // En una tarjeta con corte, el pago cubre las cuotas en orden: no se pagan "varias cuotas".
   const esTarjeta = opciones.tarjetas.some((t) => t.id === deuda?.id && t.aCuotas);
@@ -153,8 +155,9 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
           datos: {
             deudaId: deuda.id,
             monto,
-            cuentaId: cuentaElegida?.id,
-            medioPago,
+            ...(cuentaElegida?.credito
+              ? { tarjetaId: cuentaElegida.id }
+              : { cuentaId: cuentaElegida?.id, medioPago }),
             fecha,
             ...(modoPago === 'varias' ? { cuotas: nCuotas } : {}),
           },
@@ -194,6 +197,7 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
   const elegirDeuda = (id: string) => {
     setDeudaId(id);
     setModoPago('una');
+    setCuenta(0);
     const cuota = opciones.deudas.find((d) => d.id === id)?.cuota;
     if (!digitos && cuota) setDigitos(String(cuota));
   };
@@ -246,12 +250,14 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
             seleccionado={eligiendoFecha}
             onPress={() => setEligiendoFecha(!eligiendoFecha)}
           />
-          <Chip
-            etiqueta={cuentaElegida?.nombre ?? 'Quincena'}
-            Icono={Wallet}
-            onPress={() => setCuenta((cuenta + 1) % Math.max(cuentas.length, 1))}
-          />
-          {conMedio ? (
+          {esPago ? null : (
+            <Chip
+              etiqueta={cuentaElegida?.nombre ?? 'Quincena'}
+              Icono={Wallet}
+              onPress={() => setCuenta((cuenta + 1) % Math.max(cuentas.length, 1))}
+            />
+          )}
+          {conMedio && !esPago ? (
             <Chip
               etiqueta={MEDIOS[medio].etiqueta}
               Icono={CreditCard}
@@ -315,6 +321,37 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
           </View>
         ) : null}
 
+        {esPago && deuda ? (
+          <View className="gap-3">
+            <Fila titulo="¿De dónde sale la plata?">
+              {cuentas.map((c, i) => (
+                <Chip
+                  key={c.id}
+                  etiqueta={c.nombre}
+                  seleccionado={c.id === cuentaElegida?.id}
+                  onPress={() => setCuenta(i)}
+                />
+              ))}
+            </Fila>
+            {conMedio ? (
+              <Fila titulo="¿Cómo pagaste?">
+                {MEDIOS.map((m, i) => (
+                  <Chip
+                    key={m.valor}
+                    etiqueta={m.etiqueta}
+                    seleccionado={i === medio}
+                    onPress={() => setMedio(i)}
+                  />
+                ))}
+              </Fila>
+            ) : (
+              <Text className="font-body text-[12px] text-text-muted">
+                Queda como compra en la tarjeta y no toca tu quincena.
+              </Text>
+            )}
+          </View>
+        ) : null}
+
         {esPago && deuda && deuda.saldo > 0 ? (
           <View className="gap-2">
             <View className="flex-row flex-wrap gap-1.5">
@@ -365,6 +402,15 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
           deshabilitado={!valido}
         />
       </View>
+    </View>
+  );
+}
+
+function Fila({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <View className="gap-1.5">
+      <Text className="font-body text-[12px] text-text-muted">{titulo}</Text>
+      <View className="flex-row flex-wrap gap-1.5">{children}</View>
     </View>
   );
 }

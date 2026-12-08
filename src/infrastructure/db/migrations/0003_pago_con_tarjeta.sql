@@ -1,0 +1,1 @@
+ALTER TABLE `movimiento` ADD `relacionado_id` text REFERENCES movimiento(id) ON DELETE set null;

@@ -113,6 +113,9 @@ export const movimiento = sqliteTable(
     medioPago: text('medio_pago', { enum: MEDIOS_PAGO }),
     cuotas: integer('cuotas'),
     primeraCuota: text('primera_cuota'),
+    relacionadoId: text('relacionado_id').references((): AnySQLiteColumn => movimiento.id, {
+      onDelete: 'set null',
+    }),
     creadoEn: text('creado_en').notNull(),
     actualizadoEn: text('actualizado_en').notNull(),
   },

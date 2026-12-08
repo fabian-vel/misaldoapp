@@ -27,6 +27,7 @@ export const aCuenta = (fila: typeof cuenta.$inferSelect): Cuenta => ({
 export const aMovimiento = ({
   cuotas,
   primeraCuota,
+  relacionadoId,
   ...fila
 }: typeof movimiento.$inferSelect): Movimiento => ({
   ...fila,
@@ -35,6 +36,7 @@ export const aMovimiento = ({
   // Solo las compras a cuotas los llevan; los demás movimientos quedan sin estos campos.
   ...(cuotas !== null ? { cuotas } : {}),
   ...(primeraCuota !== null ? { primeraCuota } : {}),
+  ...(relacionadoId !== null ? { relacionadoId } : {}),
 });
 
 export const aOcurrencia = (fila: typeof ocurrencia.$inferSelect): Ocurrencia => ({

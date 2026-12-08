@@ -38,6 +38,8 @@ export type Movimiento = MovimientoSaldo & {
   readonly cuotas?: number | null;
   /** Compras con tarjeta: mes `YYYY-MM` del pago de la primera cuota. */
   readonly primeraCuota?: string | null;
+  /** El otro movimiento de una misma operación (pagar una deuda con la tarjeta). */
+  readonly relacionadoId?: string | null;
   readonly creadoEn: string;
   readonly actualizadoEn: string;
 };

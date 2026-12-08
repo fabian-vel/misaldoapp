@@ -83,6 +83,7 @@ const esquema = z.object({
         medioPago: z.enum(MEDIOS_PAGO).nullable(),
         cuotas: positivo.nullable().default(null),
         primeraCuota: opcional.default(null),
+        relacionadoId: opcional.default(null),
         creadoEn: texto,
         actualizadoEn: texto,
       }),
