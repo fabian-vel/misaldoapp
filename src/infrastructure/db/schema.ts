@@ -111,6 +111,8 @@ export const movimiento = sqliteTable(
     cuentaDestinoId: text('cuenta_destino_id').references(() => cuenta.id),
     nota: text('nota'),
     medioPago: text('medio_pago', { enum: MEDIOS_PAGO }),
+    cuotas: integer('cuotas'),
+    primeraCuota: text('primera_cuota'),
     creadoEn: text('creado_en').notNull(),
     actualizadoEn: text('actualizado_en').notNull(),
   },
@@ -136,6 +138,8 @@ export const deuda = sqliteTable('deuda', {
   estado: text('estado', { enum: ESTADOS_DEUDA }).notNull().default('ACTIVA'),
   refinanciadaEn: text('refinanciada_en'),
   archivada: booleano('archivada').notNull().default(false),
+  cupo: integer('cupo'),
+  diaCorte: integer('dia_corte'),
   creadoEn: text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
 });

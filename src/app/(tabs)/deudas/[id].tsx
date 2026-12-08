@@ -101,6 +101,9 @@ export default function DetalleDeudaScreen() {
         onComprar={() => router.push({ pathname: '/registro', params: { tarjeta: detalle.id } })}
         onEditar={(cambios) => ejecutar(() => casos().deudas.editarDeuda(detalle.id, cambios))}
         onEliminar={() => quitar(false)}
+        onCompraEnCurso={(entrada) =>
+          ejecutar(() => casos().deudas.registrarCompraEnCurso({ ...entrada, deudaId: detalle.id }))
+        }
         onArchivar={() => quitar(true)}
       />
     </Screen>

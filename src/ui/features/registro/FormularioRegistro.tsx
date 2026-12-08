@@ -101,13 +101,19 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
   const [error, setError] = useState<string | null>(null);
   const [modoPago, setModoPago] = useState<'una' | 'varias' | 'todo'>('una');
   const [nCuotas, setNCuotas] = useState(2);
+  const [cuotasCompra, setCuotasCompra] = useState(1);
 
   const esPago = tipo === 'PAGO';
   // Las tarjetas solo aparecen como cuenta de un gasto: ese gasto es una compra a crédito.
   const cuentas = [
     ...opciones.cuentas.map((c) => ({ ...c, credito: false })),
     ...(tipo === 'GASTO'
-      ? opciones.tarjetas.map((t) => ({ id: t.id, nombre: `${t.nombre} (crédito)`, credito: true }))
+      ? opciones.tarjetas.map((t) => ({
+          id: t.id,
+          nombre: `${t.nombre} (crédito)`,
+          credito: true,
+          aCuotas: t.aCuotas,
+        }))
       : []),
   ];
   const cuentaElegida = cuentas[cuenta] ?? cuentas[0];
@@ -121,7 +127,12 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
     null;
   const deuda = opciones.deudas.find((d) => d.id === deudaId) ?? opciones.deudas[0];
   const monto = Number(digitos || '0');
-  const restantes = deuda?.cuota ? Math.ceil(Math.max(deuda.saldo, 0) / deuda.cuota) : 0;
+  // En una tarjeta con corte, el pago cubre las cuotas en orden: no se pagan "varias cuotas".
+  const esTarjeta = opciones.tarjetas.some((t) => t.id === deuda?.id && t.aCuotas);
+  const restantes =
+    deuda?.cuota && !esTarjeta ? Math.ceil(Math.max(deuda.saldo, 0) / deuda.cuota) : 0;
+  const compraACuotas =
+    tipo === 'GASTO' && !!cuentaElegida && 'aCuotas' in cuentaElegida && cuentaElegida.aCuotas;
 
   const elegirModo = (modo: typeof modoPago, n = nCuotas) => {
     setModoPago(modo);
@@ -153,7 +164,13 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
       } else if (cuentaElegida?.credito) {
         onGuardar({
           clase: 'compra',
-          datos: { deudaId: cuentaElegida.id, monto, categoriaId: categoria, fecha },
+          datos: {
+            deudaId: cuentaElegida.id,
+            monto,
+            categoriaId: categoria,
+            fecha,
+            ...(compraACuotas ? { cuotas: cuotasCompra } : {}),
+          },
         });
       } else {
         onGuardar({
@@ -288,12 +305,22 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
                 />
               ))}
         </View>
+        {compraACuotas ? (
+          <View className="flex-row items-center justify-center gap-4">
+            <Chip etiqueta="−" onPress={() => setCuotasCompra(Math.max(cuotasCompra - 1, 1))} />
+            <Text className="font-body-semibold text-[15px] text-text">
+              {cuotasCompra === 1 ? 'A 1 cuota' : `A ${cuotasCompra} cuotas`}
+            </Text>
+            <Chip etiqueta="+" onPress={() => setCuotasCompra(Math.min(cuotasCompra + 1, 72))} />
+          </View>
+        ) : null}
+
         {esPago && deuda && deuda.saldo > 0 ? (
           <View className="gap-2">
             <View className="flex-row flex-wrap gap-1.5">
               {deuda.cuota ? (
                 <Chip
-                  etiqueta="1 cuota"
+                  etiqueta={esTarjeta ? 'Cuota del mes' : '1 cuota'}
                   seleccionado={modoPago === 'una'}
                   onPress={() => elegirModo('una')}
                 />

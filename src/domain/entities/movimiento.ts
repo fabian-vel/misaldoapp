@@ -34,6 +34,10 @@ export type Movimiento = MovimientoSaldo & {
   readonly ocurrenciaId: string | null;
   readonly nota: string | null;
   readonly medioPago: MedioPago | null;
+  /** Compras con tarjeta: en cuántas cuotas se difieren (por defecto una). */
+  readonly cuotas?: number | null;
+  /** Compras con tarjeta: mes `YYYY-MM` del pago de la primera cuota. */
+  readonly primeraCuota?: string | null;
   readonly creadoEn: string;
   readonly actualizadoEn: string;
 };

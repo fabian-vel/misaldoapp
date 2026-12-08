@@ -24,21 +24,31 @@ export function EditarDeuda({ detalle, onGuardar, onCancelar }: Props) {
   const [dia, setDia] = useState(
     typeof detalle.diaPago === 'number' ? String(detalle.diaPago) : '',
   );
+  const esTarjeta = detalle.tipo === 'TARJETA_CREDITO';
+  const [cupo, setCupo] = useState(detalle.cupo ? String(detalle.cupo) : '');
+  const [corte, setCorte] = useState(detalle.diaCorte ? String(detalle.diaCorte) : '');
   const [refinanciada, setRefinanciada] = useState(false);
   const [cuota, setCuota] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const tieneDia = detalle.diaPago !== null;
+  // Una tarjeta puede programar su día de pago aunque aún no lo tenga.
+  const tieneDia = detalle.diaPago !== null || esTarjeta;
+  const conDia = finDeMes || dia !== '';
   const valido =
-    nombre.trim() !== '' && (!tieneDia || finDeMes || dia !== '') && (!refinanciada || !!cuota);
+    nombre.trim() !== '' &&
+    (esTarjeta ? corte === '' || conDia : !tieneDia || conDia) &&
+    (!refinanciada || !!cuota);
 
   const guardar = () => {
     try {
       onGuardar({
         nombre,
         acreedor: acreedor || null,
-        ...(tieneDia ? { diaPago: finDeMes ? 'ULTIMO' : Number(dia) } : {}),
+        ...(tieneDia && conDia ? { diaPago: finDeMes ? 'ULTIMO' : Number(dia) } : {}),
         ...(refinanciada ? { cuotaRefinanciada: Number(cuota) } : {}),
+        ...(esTarjeta
+          ? { cupo: cupo ? Number(cupo) : null, ...(corte ? { diaCorte: Number(corte) } : {}) }
+          : {}),
       });
     } catch (e) {
       if (!(e instanceof ErrorDominio)) console.error(e);
@@ -50,6 +60,18 @@ export function EditarDeuda({ detalle, onGuardar, onCancelar }: Props) {
     <Card className="gap-4">
       <CampoTexto etiqueta="Nombre" valor={nombre} onChange={setNombre} />
       <CampoTexto etiqueta="Entidad (opcional)" valor={acreedor} onChange={setAcreedor} />
+      {esTarjeta ? (
+        <>
+          <CampoMonto etiqueta="Cupo" digitos={cupo} onChange={setCupo} />
+          <CampoTexto
+            etiqueta="Día de corte"
+            numerico
+            placeholder="1 a 31"
+            valor={corte}
+            onChange={(t) => setCorte(soloDigitos(t, 2))}
+          />
+        </>
+      ) : null}
       {tieneDia ? (
         <View className="gap-2">
           <CampoTexto
@@ -72,23 +94,25 @@ export function EditarDeuda({ detalle, onGuardar, onCancelar }: Props) {
         </View>
       ) : null}
 
-      <View className="gap-2">
-        <View className="flex-row">
-          <Chip
-            etiqueta="Refinanciada"
-            seleccionado={refinanciada}
-            onPress={() => setRefinanciada(!refinanciada)}
-          />
+      {esTarjeta ? null : (
+        <View className="gap-2">
+          <View className="flex-row">
+            <Chip
+              etiqueta="Refinanciada"
+              seleccionado={refinanciada}
+              onPress={() => setRefinanciada(!refinanciada)}
+            />
+          </View>
+          {refinanciada ? (
+            <CampoMonto etiqueta="Nueva cuota" digitos={cuota} onChange={setCuota} />
+          ) : (
+            <Text className="font-body text-[12px] text-text-muted">
+              Cuota {detalle.cuota ? formatearDinero(detalle.cuota) : 'sin definir'}. Solo se cambia
+              si marcas la deuda como refinanciada; aplica a las cuotas que faltan.
+            </Text>
+          )}
         </View>
-        {refinanciada ? (
-          <CampoMonto etiqueta="Nueva cuota" digitos={cuota} onChange={setCuota} />
-        ) : (
-          <Text className="font-body text-[12px] text-text-muted">
-            Cuota {detalle.cuota ? formatearDinero(detalle.cuota) : 'sin definir'}. Solo se cambia
-            si marcas la deuda como refinanciada; aplica a las cuotas que faltan.
-          </Text>
-        )}
-      </View>
+      )}
 
       {error ? <Text className="font-body text-[13px] text-text">{error}</Text> : null}
       <BotonPrincipal etiqueta="Guardar cambios" onPress={guardar} deshabilitado={!valido} />

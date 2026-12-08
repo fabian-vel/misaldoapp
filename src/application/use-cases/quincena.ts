@@ -175,6 +175,9 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
   const generar = (r: Repositorios): void => {
     const limite = sumarDias(reloj.hoy(), VENTANA_DIAS);
     for (const regla of r.reglas.listarActivas()) {
+      // La cuota de una tarjeta con corte sale de su plan de pagos, no de la regla.
+      const deuda = regla.deudaId ? r.deudas.obtener(regla.deudaId) : null;
+      if (deuda?.tipo === 'TARJETA_CREDITO' && deuda.diaCorte !== null) continue;
       const ultima = r.ocurrencias.ultimaFecha(regla.id);
       // Continúa desde la última generada para no perder fechas si la app estuvo sin abrirse.
       const desde = ultima ? sumarDias(ultima, 1) : regla.fechas.fechaInicio;

@@ -24,10 +24,17 @@ export const aCuenta = (fila: typeof cuenta.$inferSelect): Cuenta => ({
   saldoInicial: crearDinero(fila.saldoInicial),
 });
 
-export const aMovimiento = (fila: typeof movimiento.$inferSelect): Movimiento => ({
+export const aMovimiento = ({
+  cuotas,
+  primeraCuota,
+  ...fila
+}: typeof movimiento.$inferSelect): Movimiento => ({
   ...fila,
   monto: crearMonto(fila.monto),
   fecha: crearFecha(fila.fecha),
+  // Solo las compras a cuotas los llevan; los demás movimientos quedan sin estos campos.
+  ...(cuotas !== null ? { cuotas } : {}),
+  ...(primeraCuota !== null ? { primeraCuota } : {}),
 });
 
 export const aOcurrencia = (fila: typeof ocurrencia.$inferSelect): Ocurrencia => ({
@@ -50,6 +57,7 @@ export const aDeuda = (fila: typeof deuda.$inferSelect): Deuda => ({
   cuota: fila.cuota === null ? null : crearMonto(fila.cuota),
   fechaInicio: crearFecha(fila.fechaInicio),
   refinanciadaEn: fila.refinanciadaEn === null ? null : crearFecha(fila.refinanciadaEn),
+  cupo: fila.cupo === null ? null : crearDinero(fila.cupo),
 });
 
 const reglaDanada = (id: string) =>

@@ -49,7 +49,7 @@ function validarRegla(regla: ReglaFechas): void {
 }
 
 /** Si el mes no tiene ese día, usa el último. */
-function fechaEnMes(anio: number, mes: number, dia: DiaMes): Fecha {
+export function fechaEnMes(anio: number, mes: number, dia: DiaMes): Fecha {
   const ultimo = diasDelMes(anio, mes);
   const real = dia === 'ULTIMO' ? ultimo : Math.min(dia, ultimo);
   const dosCifras = (n: number) => String(n).padStart(2, '0');

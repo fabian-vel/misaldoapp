@@ -2,7 +2,12 @@ import { Bell } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import type { DetalleDeuda, EdicionDeuda, MovimientoDeuda } from '@/application/use-cases/deudas';
+import type {
+  DetalleDeuda,
+  EdicionDeuda,
+  EntradaCompraEnCurso,
+  MovimientoDeuda,
+} from '@/application/use-cases/deudas';
 import { formatearDinero } from '@/domain/value-objects/dinero';
 import type { Fecha } from '@/domain/value-objects/fecha';
 import { Amount } from '@/ui/components/Amount';
@@ -15,6 +20,7 @@ import { ProgressRing } from '@/ui/components/ProgressRing';
 import { formatearFechaCorta, formatearFechaRelativa } from '@/ui/formato';
 import { colores } from '@/ui/theme/tokens';
 
+import { CompraEnCurso } from './CompraEnCurso';
 import { EditarDeuda } from './EditarDeuda';
 import { porcentaje } from './ListaDeudas';
 
@@ -49,7 +55,12 @@ function Tile({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 }
 
 const descripcion = (m: MovimientoDeuda) =>
-  [`Saldo ${formatearDinero(m.saldoDespues)}`, m.cuenta, m.medioPago ? MEDIOS[m.medioPago] : null]
+  [
+    `Saldo ${formatearDinero(m.saldoDespues)}`,
+    m.cuotas ? `${m.cuotas} cuotas` : null,
+    m.cuenta,
+    m.medioPago ? MEDIOS[m.medioPago] : null,
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -65,6 +76,7 @@ type Props = {
   /** Sin movimientos se elimina; con historial se archiva. */
   onEliminar: () => void;
   onArchivar: () => void;
+  onCompraEnCurso: (entrada: Omit<EntradaCompraEnCurso, 'deudaId'>) => void;
 };
 
 export function DetalleDeudaVista({
@@ -78,7 +90,9 @@ export function DetalleDeudaVista({
   onEditar,
   onEliminar,
   onArchivar,
+  onCompraEnCurso,
 }: Props) {
+  const [agregandoEnCurso, setAgregandoEnCurso] = useState(false);
   const [ajustando, setAjustando] = useState(false);
   const [editando, setEditando] = useState(false);
   const [saldoReal, setSaldoReal] = useState('');
@@ -98,19 +112,69 @@ export function DetalleDeudaVista({
           </ProgressRing>
         </View>
 
-        <View className="flex-row gap-2">
-          <Tile etiqueta="Cuota" valor={detalle.cuota ? formatearDinero(detalle.cuota) : '—'} />
-          <Tile
-            etiqueta="Próximo pago"
-            valor={
-              detalle.proximoPago ? formatearFechaRelativa(detalle.proximoPago.fecha, hoy) : '—'
-            }
-          />
-          <Tile
-            etiqueta="Cuotas faltan"
-            valor={detalle.cuotasRestantes === null ? '—' : String(detalle.cuotasRestantes)}
-          />
-        </View>
+        {esTarjeta ? (
+          <View className="flex-row gap-2">
+            <Tile
+              etiqueta="Cupo disponible"
+              valor={
+                detalle.cupoDisponible === null ? '—' : formatearDinero(detalle.cupoDisponible)
+              }
+            />
+            <Tile
+              etiqueta="Cuota del mes"
+              valor={detalle.cuota ? formatearDinero(detalle.cuota) : '—'}
+            />
+            <Tile
+              etiqueta="Próximo pago"
+              valor={
+                detalle.proximoPago ? formatearFechaRelativa(detalle.proximoPago.fecha, hoy) : '—'
+              }
+            />
+          </View>
+        ) : (
+          <View className="flex-row gap-2">
+            <Tile etiqueta="Cuota" valor={detalle.cuota ? formatearDinero(detalle.cuota) : '—'} />
+            <Tile
+              etiqueta="Próximo pago"
+              valor={
+                detalle.proximoPago ? formatearFechaRelativa(detalle.proximoPago.fecha, hoy) : '—'
+              }
+            />
+            <Tile
+              etiqueta="Cuotas faltan"
+              valor={detalle.cuotasRestantes === null ? '—' : String(detalle.cuotasRestantes)}
+            />
+          </View>
+        )}
+
+        {esTarjeta && detalle.diaCorte === null ? (
+          <Text className="font-body text-[12px] text-text-muted">
+            Configura el día de corte y de pago en Editar deuda para calcular la cuota de cada mes
+            con tus compras.
+          </Text>
+        ) : null}
+        {esTarjeta && detalle.diaCorte !== null ? (
+          agregandoEnCurso ? (
+            <CompraEnCurso
+              hoy={hoy}
+              onAgregar={(entrada) => {
+                onCompraEnCurso(entrada);
+                setAgregandoEnCurso(false);
+              }}
+              onCancelar={() => setAgregandoEnCurso(false)}
+            />
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setAgregandoEnCurso(true)}
+              className="min-h-11 justify-center"
+            >
+              <Text className="font-body-medium text-[13px] text-text underline">
+                Agregar compra que ya venías pagando
+              </Text>
+            </Pressable>
+          )
+        ) : null}
 
         {detalle.refinanciadaEn ? (
           <Text className="font-body text-[12px] text-text-muted">

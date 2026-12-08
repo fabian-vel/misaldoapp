@@ -24,6 +24,8 @@ const deuda = (id: string, cambios: Partial<Deuda> = {}): Deuda => ({
   estado: 'ACTIVA',
   refinanciadaEn: null,
   archivada: false,
+  cupo: null,
+  diaCorte: null,
   creadoEn: `2026-11-0${id.length}T00:00:00.000Z`,
   actualizadoEn: 'x',
   ...cambios,

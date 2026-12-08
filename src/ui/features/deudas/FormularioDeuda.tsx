@@ -54,19 +54,38 @@ export function FormularioDeuda({ onCrear }: { onCrear: (entrada: EntradaDeuda) 
   const [original, setOriginal] = useState('');
   const [dia, setDia] = useState('');
   const [finDeMes, setFinDeMes] = useState(false);
+  const [cupo, setCupo] = useState('');
+  const [corte, setCorte] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const esPrestamo = tipo === 'PRESTAMO';
+  const esTarjeta = tipo === 'TARJETA_CREDITO';
   const saldoActual = esPrestamo
     ? Number(cuota || '0') * Number(cuotas || '0')
     : Number(saldo || '0');
   const diaPago = finDeMes ? 'ULTIMO' : dia ? Number(dia) : null;
   const valido =
     nombre.trim() !== '' &&
-    (esPrestamo ? cuota !== '' && cuotas !== '' : saldo !== '' || tipo === 'TARJETA_CREDITO');
+    (esTarjeta
+      ? corte !== '' && diaPago !== null
+      : esPrestamo
+        ? cuota !== '' && cuotas !== ''
+        : saldo !== '');
 
   const guardar = () => {
     try {
+      if (esTarjeta) {
+        onCrear({
+          nombre,
+          acreedor: acreedor || null,
+          tipo,
+          saldoActual: 0,
+          cupo: cupo ? Number(cupo) : null,
+          diaCorte: Number(corte),
+          diaPago,
+        });
+        return;
+      }
       onCrear({
         nombre,
         acreedor: acreedor || null,
@@ -124,21 +143,37 @@ export function FormularioDeuda({ onCrear }: { onCrear: (entrada: EntradaDeuda) 
             </Text>
           </Card>
         </>
+      ) : esTarjeta ? (
+        <>
+          <CampoMonto etiqueta="Cupo (opcional)" digitos={cupo} onChange={setCupo} />
+          <CampoTexto
+            etiqueta="Día de corte"
+            numerico
+            placeholder="1 a 31"
+            valor={corte}
+            onChange={(t) => setCorte(soloDigitos(t, 2))}
+          />
+          <Text className="font-body text-[12px] text-text-muted">
+            La cuota de cada mes se calcula con tus compras y su número de cuotas. Las compras que
+            ya vienes pagando las agregas después en la tarjeta, como compras en curso.
+          </Text>
+        </>
       ) : (
         <>
           <CampoMonto etiqueta="Saldo actual" digitos={saldo} onChange={setSaldo} />
           <CampoMonto etiqueta="Cuota mensual (opcional)" digitos={cuota} onChange={setCuota} />
-          {tipo === 'TARJETA_CREDITO' ? (
-            <Text className="font-body text-[12px] text-text-muted">
-              Las compras con la tarjeta aumentan este saldo.
-            </Text>
-          ) : null}
         </>
       )}
 
-      <CampoMonto etiqueta="Valor original (opcional)" digitos={original} onChange={setOriginal} />
+      {esTarjeta ? null : (
+        <CampoMonto
+          etiqueta="Valor original (opcional)"
+          digitos={original}
+          onChange={setOriginal}
+        />
+      )}
 
-      {cuota ? (
+      {cuota || esTarjeta ? (
         <View className="gap-2">
           <CampoTexto
             etiqueta="Día de pago"

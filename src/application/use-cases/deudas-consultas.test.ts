@@ -21,7 +21,7 @@ test('Registro ofrece deudas activas y tarjetas; Inicio muestra pagos y compras'
     { id: moto.id, nombre: 'Moto', cuota: 100000, saldo: 1000000 },
     { id: visa.id, nombre: 'Visa', cuota: null, saldo: 0 },
   ]);
-  expect(opciones.tarjetas).toEqual([{ id: visa.id, nombre: 'Visa' }]);
+  expect(opciones.tarjetas).toEqual([{ id: visa.id, nombre: 'Visa', aCuotas: false }]);
 
   p.deudas.registrarPagoDeuda({ deudaId: moto.id, monto: 100000 });
   p.deudas.registrarCompraCredito({

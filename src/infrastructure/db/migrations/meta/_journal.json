@@ -15,6 +15,13 @@
       "when": 1796699007683,
       "tag": "0001_deuda_editable",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796701088384,
+      "tag": "0002_tarjeta_credito",
+      "breakpoints": true
     }
   ]
 }

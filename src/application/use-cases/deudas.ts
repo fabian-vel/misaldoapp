@@ -15,6 +15,12 @@ import {
   saldoDeuda,
 } from '../../domain/services/deudas';
 import {
+  crearMes,
+  dividirEnCuotas,
+  planTarjeta,
+  primerMesDePago,
+} from '../../domain/services/tarjeta';
+import {
   crearDinero,
   crearMonto,
   sumarDinero,
@@ -40,6 +46,10 @@ export type EntradaDeuda = {
   readonly cuota?: number | null;
   /** Con cuota y día se programa la cuota mensual. */
   readonly diaPago?: DiaMes | null;
+  /** Tarjetas: cupo total. */
+  readonly cupo?: number | null;
+  /** Tarjetas: con día de corte y de pago, la cuota del mes se calcula con las compras. */
+  readonly diaCorte?: number | null;
 };
 
 export type EdicionDeuda = {
@@ -49,6 +59,9 @@ export type EdicionDeuda = {
   readonly diaPago?: DiaMes;
   /** Nueva cuota: solo al marcarla como refinanciada. Aplica a las cuotas pendientes desde hoy. */
   readonly cuotaRefinanciada?: number;
+  /** Tarjetas: el cupo cambia cuando el banco lo sube o lo baja. */
+  readonly cupo?: number | null;
+  readonly diaCorte?: number | null;
 };
 
 export type EntradaPagoDeuda = {
@@ -69,6 +82,19 @@ export type EntradaCompraCredito = {
   readonly categoriaId: string;
   readonly fecha?: string;
   readonly nota?: string | null;
+  /** En cuántas cuotas se difiere; por defecto una. */
+  readonly cuotas?: number;
+};
+
+/** Compra hecha antes de usar la app que todavía se está pagando. */
+export type EntradaCompraEnCurso = {
+  readonly deudaId: string;
+  readonly montoTotal: number;
+  readonly cuotasTotales: number;
+  readonly cuotasPagadas: number;
+  /** Mes `YYYY-MM` en que se paga la próxima cuota. */
+  readonly proximaCuota: string;
+  readonly nota?: string | null;
 };
 
 type ProximoPago = { ocurrenciaId: string; fecha: Fecha; monto: Dinero } | null;
@@ -86,6 +112,11 @@ export type DeudaResumida = {
   readonly progreso: number;
   readonly cuotasRestantes: number | null;
   readonly proximoPago: ProximoPago;
+  /** Tarjetas: cupo total y lo que queda para usar (cupo − saldo). */
+  readonly cupo: Dinero | null;
+  readonly cupoDisponible: Dinero | null;
+  /** Tarjetas: con día de corte, la cuota del mes se calcula con las compras. */
+  readonly diaCorte: number | null;
 };
 
 export type MovimientoDeuda = {
@@ -97,6 +128,8 @@ export type MovimientoDeuda = {
   readonly cuenta: string | null;
   readonly medioPago: MedioPago | null;
   readonly nota: string | null;
+  /** Compras a más de una cuota. */
+  readonly cuotas: number | null;
 };
 
 export type DetalleDeuda = DeudaResumida & {
@@ -129,7 +162,12 @@ function deudaVigente(r: Repositorios, id: string): Deuda {
 }
 
 /** Recalcula el estado; al saldarla apaga su cuota y quita las pendientes, al reabrirla la enciende. */
-function actualizarEstado(r: Repositorios, deudaId: string, ahora: string): void {
+function actualizarEstado(
+  r: Repositorios,
+  deudaId: string,
+  ahora: string,
+  nuevoId: () => string,
+): void {
   const deuda = deudaExistente(r, deudaId);
   const estado = estadoSegunSaldo(deuda, saldoDeuda(deuda, r.movimientos.listarPorDeuda(deudaId)));
   if (estado !== deuda.estado) r.deudas.guardar({ ...deuda, estado, actualizadoEn: ahora });
@@ -142,14 +180,77 @@ function actualizarEstado(r: Repositorios, deudaId: string, ahora: string): void
       .listarPendientes()
       .filter((o) => o.reglaId === regla.id)
       .forEach((o) => r.ocurrencias.eliminar(o.id));
+    return;
+  }
+  if (usaPlan(deuda)) recalcularCuotasTarjeta(r, deuda, ahora, nuevoId);
+}
+
+/** Tarjeta con día de corte: su cuota del mes sale de las compras, no de una cuota fija. */
+const usaPlan = (deuda: Deuda): deuda is Deuda & { diaCorte: number } =>
+  deuda.tipo === 'TARJETA_CREDITO' && deuda.diaCorte !== null;
+
+/**
+ * Rehace las cuotas de la tarjeta según su plan: un pago por mes con lo que falta de ese
+ * extracto (o pagado, si ya se cubrió). Así el calendario y los avisos siguen a las compras.
+ */
+function recalcularCuotasTarjeta(
+  r: Repositorios,
+  deuda: Deuda & { diaCorte: number },
+  ahora: string,
+  nuevoId: () => string,
+): void {
+  const regla = deuda.reglaId ? r.reglas.obtener(deuda.reglaId) : null;
+  if (!regla || regla.fechas.frecuencia !== 'MENSUAL') return;
+  const plan = planTarjeta(
+    {
+      diaCorte: deuda.diaCorte,
+      diaPago: regla.fechas.dia,
+      fechaInicio: deuda.fechaInicio,
+      saldoAlRegistrar: deuda.saldoAlRegistrar,
+    },
+    r.movimientos.listarPorDeuda(deuda.id),
+  );
+  const existentes = r.ocurrencias.listarPorRegla(regla.id);
+  const fechas = new Set<string>(plan.map((p) => p.fecha));
+  existentes.filter((o) => !fechas.has(o.fecha)).forEach((o) => r.ocurrencias.eliminar(o.id));
+  for (const mes of plan) {
+    const datos =
+      mes.pendiente > 0
+        ? { monto: crearMonto(mes.pendiente), estado: 'PENDIENTE' as const, movimientoId: null }
+        : {
+            monto: crearMonto(mes.total),
+            estado: 'PAGADA' as const,
+            movimientoId: mes.cubiertoPor,
+          };
+    const actual = existentes.find((o) => o.fecha === mes.fecha);
+    if (actual) r.ocurrencias.guardar({ ...actual, ...datos });
+    else
+      r.ocurrencias.insertarNuevas([
+        { id: nuevoId(), reglaId: regla.id, fecha: mes.fecha, ...datos },
+      ]);
+  }
+  const proxima = plan.find((p) => p.pendiente > 0);
+  if (proxima && proxima.pendiente !== regla.monto) {
+    r.reglas.guardar({ ...regla, monto: crearMonto(proxima.pendiente), actualizadoEn: ahora });
   }
 }
+
+function validarCorte(dia: number): void {
+  if (!Number.isInteger(dia) || dia < 1 || dia > 31) {
+    throw invalida('El día de corte debe estar entre 1 y 31');
+  }
+}
+
+const cupoValido = (cupo: number | null | undefined): Dinero | null =>
+  cupo ? crearMonto(cupo) : null;
 
 function resumir(r: Repositorios, deuda: Deuda): DeudaResumida {
   const saldo = saldoDeuda(deuda, r.movimientos.listarPorDeuda(deuda.id));
   const proxima = deuda.reglaId
     ? r.ocurrencias.listarPendientes().find((o) => o.reglaId === deuda.reglaId)
     : undefined;
+  const conPlan = usaPlan(deuda);
+  const cuota = conPlan ? (proxima?.monto ?? null) : deuda.cuota;
   return {
     id: deuda.id,
     nombre: deuda.nombre,
@@ -159,13 +260,25 @@ function resumir(r: Repositorios, deuda: Deuda): DeudaResumida {
     refinanciadaEn: deuda.refinanciadaEn,
     saldo,
     montoInicial: deuda.montoInicial,
-    cuota: deuda.cuota,
+    cuota,
     progreso: progresoDeuda(deuda, saldo),
-    cuotasRestantes: cuotasRestantes(saldo, deuda.cuota),
+    cuotasRestantes: conPlan ? null : cuotasRestantes(saldo, deuda.cuota),
     proximoPago: proxima
       ? { ocurrenciaId: proxima.id, fecha: proxima.fecha, monto: proxima.monto }
       : null,
+    cupo: deuda.cupo,
+    cupoDisponible: deuda.cupo === null ? null : crearDinero(deuda.cupo - saldo),
+    diaCorte: deuda.diaCorte,
   };
+}
+
+const MAX_CUOTAS = 72;
+
+function validarCuotas(cuotas: number): number {
+  if (!Number.isInteger(cuotas) || cuotas < 1 || cuotas > MAX_CUOTAS) {
+    throw invalida(`Las cuotas deben ser de 1 a ${MAX_CUOTAS}`);
+  }
+  return cuotas;
 }
 
 function validarDia(dia: DiaMes): void {
@@ -207,6 +320,32 @@ export function crearCasosDeudas(dependencias: Dependencias) {
   const { unidad, reloj, generarId } = dependencias;
   const quincena = crearCasosQuincena(dependencias);
 
+  /** La regla mensual de la cuota; en una tarjeta con corte su monto lo pone el plan. */
+  const crearReglaCuota = (r: Repositorios, deuda: Deuda, monto: Dinero, dia: DiaMes): Deuda => {
+    const ahora = reloj.ahora();
+    const reglaId = generarId();
+    r.reglas.guardar({
+      id: reglaId,
+      nombre: deuda.nombre,
+      tipoMovimiento: 'PAGO_DEUDA',
+      monto,
+      cuentaId: r.cuentas.obtenerBolsa().id,
+      categoriaId: null,
+      deudaId: deuda.id,
+      fechas: { frecuencia: 'MENSUAL', dia, fechaInicio: reloj.hoy() },
+      esSueldo: false,
+      recordatorioActivo: true,
+      recordatorioDiasAntes: 1,
+      recordatorioHora: horaAvisos(r),
+      activa: true,
+      creadoEn: ahora,
+      actualizadoEn: ahora,
+    });
+    const conCuota = { ...deuda, reglaId };
+    r.deudas.guardar(conCuota);
+    return conCuota;
+  };
+
   const movimientoBase = (ahora: string) => ({
     cuentaDestinoId: null,
     ocurrenciaId: null,
@@ -228,9 +367,17 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         }
         const montoInicial = crearDinero(entrada.montoInicial ?? saldo);
         if (montoInicial < 0) throw invalida('El valor original no puede ser negativo');
-        const cuota = entrada.cuota ? crearMonto(entrada.cuota) : null;
+        const esTarjeta = entrada.tipo === 'TARJETA_CREDITO';
+        const diaCorte = esTarjeta ? (entrada.diaCorte ?? null) : null;
+        // En una tarjeta con corte la cuota no se escribe: se calcula con las compras.
+        const cuota = entrada.cuota && diaCorte === null ? crearMonto(entrada.cuota) : null;
+        if (diaCorte !== null) {
+          validarCorte(diaCorte);
+          if (entrada.diaPago == null) throw invalida('Indica el día de pago de la tarjeta');
+        }
         if (entrada.diaPago != null) {
-          if (!cuota) throw invalida('Para programar la cuota indica su valor');
+          if (!cuota && diaCorte === null)
+            throw invalida('Para programar la cuota indica su valor');
           validarDia(entrada.diaPago);
         }
 
@@ -249,33 +396,17 @@ export function crearCasosDeudas(dependencias: Dependencias) {
           estado: 'ACTIVA',
           refinanciadaEn: null,
           archivada: false,
+          cupo: esTarjeta ? cupoValido(entrada.cupo) : null,
+          diaCorte,
           creadoEn: ahora,
           actualizadoEn: ahora,
         };
         r.deudas.guardar(nueva);
-        if (!cuota || entrada.diaPago == null) return nueva;
-
-        const reglaId = generarId();
-        r.reglas.guardar({
-          id: reglaId,
-          nombre,
-          tipoMovimiento: 'PAGO_DEUDA',
-          monto: cuota,
-          cuentaId: r.cuentas.obtenerBolsa().id,
-          categoriaId: null,
-          deudaId: nueva.id,
-          fechas: { frecuencia: 'MENSUAL', dia: entrada.diaPago, fechaInicio: hoy },
-          esSueldo: false,
-          recordatorioActivo: true,
-          recordatorioDiasAntes: 1,
-          recordatorioHora: horaAvisos(r),
-          activa: true,
-          creadoEn: ahora,
-          actualizadoEn: ahora,
-        });
-        const conCuota = { ...nueva, reglaId };
-        r.deudas.guardar(conCuota);
-        return conCuota;
+        if (entrada.diaPago == null || (!cuota && diaCorte === null)) return nueva;
+        // shortcut: monto 1 de relleno (la base exige > 0) hasta que el plan ponga la cuota del mes.
+        const conCuota = crearReglaCuota(r, nueva, cuota ?? crearMonto(1), entrada.diaPago);
+        actualizarEstado(r, conCuota.id, ahora, generarId);
+        return r.deudas.obtener(conCuota.id) ?? conCuota;
       });
       quincena.generarOcurrencias();
       return deuda;
@@ -289,7 +420,14 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         if (!nombre) throw invalida('La deuda necesita un nombre');
         const ahora = reloj.ahora();
         const hoy = reloj.hoy();
+        const esTarjeta = deuda.tipo === 'TARJETA_CREDITO';
+        const diaCorte =
+          esTarjeta && cambios.diaCorte !== undefined ? cambios.diaCorte : deuda.diaCorte;
+        if (diaCorte !== null) validarCorte(diaCorte);
         const refinancia = cambios.cuotaRefinanciada != null;
+        if (refinancia && diaCorte !== null) {
+          throw invalida('La cuota de la tarjeta se calcula con sus compras');
+        }
         const cuota = refinancia ? crearMonto(cambios.cuotaRefinanciada ?? 0) : deuda.cuota;
         const nueva: Deuda = {
           ...deuda,
@@ -297,12 +435,27 @@ export function crearCasosDeudas(dependencias: Dependencias) {
           acreedor: cambios.acreedor?.trim() || null,
           cuota,
           refinanciadaEn: refinancia ? hoy : deuda.refinanciadaEn,
+          cupo: esTarjeta && cambios.cupo !== undefined ? cupoValido(cambios.cupo) : deuda.cupo,
+          diaCorte,
           actualizadoEn: ahora,
         };
         r.deudas.guardar(nueva);
 
         const regla = deuda.reglaId ? r.reglas.obtener(deuda.reglaId) : null;
         if (!regla) {
+          if (cambios.diaPago !== undefined && esTarjeta) {
+            // Una tarjeta puede empezar sin día de pago y programarlo después.
+            validarDia(cambios.diaPago);
+            const conCuota = crearReglaCuota(
+              r,
+              nueva,
+              nueva.cuota ?? crearMonto(1),
+              cambios.diaPago,
+            );
+            actualizarEstado(r, deudaId, ahora, generarId);
+            return conCuota;
+          }
+          if (diaCorte !== null) throw invalida('Indica el día de pago de la tarjeta');
           if (cambios.diaPago !== undefined) {
             throw invalida('Esta deuda no tiene una cuota programada');
           }
@@ -310,7 +463,11 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         }
         const pendientes = r.ocurrencias.listarPendientes().filter((o) => o.reglaId === regla.id);
         let fechas: ReglaFechas = regla.fechas;
-        if (
+        if (diaCorte !== null && cambios.diaPago !== undefined && fechas.frecuencia === 'MENSUAL') {
+          // Con plan, las cuotas se rehacen abajo con el día nuevo.
+          validarDia(cambios.diaPago);
+          fechas = { ...fechas, dia: cambios.diaPago };
+        } else if (
           cambios.diaPago !== undefined &&
           fechas.frecuencia === 'MENSUAL' &&
           cambios.diaPago !== fechas.dia
@@ -336,6 +493,7 @@ export function crearCasosDeudas(dependencias: Dependencias) {
           fechas,
           actualizadoEn: ahora,
         });
+        actualizarEstado(r, deudaId, ahora, generarId);
         return nueva;
       });
       quincena.generarOcurrencias();
@@ -359,7 +517,7 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         const deuda = deudaExistente(r, deudaId);
         const ahora = reloj.ahora();
         r.deudas.guardar({ ...deuda, archivada: true, actualizadoEn: ahora });
-        actualizarEstado(r, deudaId, ahora);
+        actualizarEstado(r, deudaId, ahora, generarId);
       }),
 
     registrarPagoDeuda: (entrada: EntradaPagoDeuda): Movimiento => {
@@ -371,6 +529,10 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         if (!Number.isInteger(cantidad) || cantidad < 1) {
           throw invalida('El número de cuotas debe ser un entero mayor que cero');
         }
+        const conPlan = usaPlan(deuda);
+        if (conPlan && cantidad > 1) {
+          throw invalida('En la tarjeta el pago cubre las cuotas en orden: escribe el valor');
+        }
         const restantes = cuotasRestantes(
           saldoDeuda(deuda, r.movimientos.listarPorDeuda(deuda.id)),
           deuda.cuota,
@@ -378,11 +540,12 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         if (cantidad > 1 && (restantes === null || cantidad > restantes)) {
           throw invalida(`Solo faltan ${restantes ?? 0} cuotas`);
         }
-        const pendientes = cuotasPendientes(r, deuda, cantidad, generarId);
+        // En la tarjeta el plan reparte el pago entre las cuotas, de la más antigua a la nueva.
+        const pendientes = conPlan ? [] : cuotasPendientes(r, deuda, cantidad, generarId);
         const ocurrencia = entrada.ocurrenciaId
           ? pendientes.find((o) => o.id === entrada.ocurrenciaId)
           : pendientes[0];
-        if (entrada.ocurrenciaId && !ocurrencia) {
+        if (entrada.ocurrenciaId && !ocurrencia && !conPlan) {
           throw new ErrorDominio('OCURRENCIA_INVALIDA', 'Esa cuota no está pendiente');
         }
         const cubiertas = entrada.ocurrenciaId ? [ocurrencia] : pendientes.slice(0, cantidad);
@@ -407,7 +570,7 @@ export function crearCasosDeudas(dependencias: Dependencias) {
             r.ocurrencias.guardar({ ...cuota, estado: 'PAGADA', movimientoId: movimiento.id });
           }
         }
-        actualizarEstado(r, deuda.id, ahora);
+        actualizarEstado(r, deuda.id, ahora, generarId);
         return movimiento;
       });
       return pago;
@@ -420,20 +583,63 @@ export function crearCasosDeudas(dependencias: Dependencias) {
           throw invalida('Solo se registran compras en tarjetas de crédito');
         }
         categoriaDeTipo(r, entrada.categoriaId, 'GASTO');
+        const cuotas = validarCuotas(entrada.cuotas ?? 1);
+        const fecha = entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy();
+        const regla = deuda.reglaId ? r.reglas.obtener(deuda.reglaId) : null;
         const ahora = reloj.ahora();
         const movimiento: Movimiento = {
           ...movimientoBase(ahora),
           id: generarId(),
           tipo: 'COMPRA_CREDITO',
           monto: crearMonto(entrada.monto),
-          fecha: entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy(),
+          fecha,
           cuentaId: null,
           categoriaId: entrada.categoriaId,
           deudaId: deuda.id,
           nota: entrada.nota ?? null,
+          cuotas,
+          // Se guarda al comprar: si luego cambia el corte, los extractos pasados no se mueven.
+          primeraCuota:
+            usaPlan(deuda) && regla?.fechas.frecuencia === 'MENSUAL'
+              ? primerMesDePago(fecha, deuda.diaCorte, regla.fechas.dia)
+              : null,
         };
         r.movimientos.guardar(movimiento);
-        actualizarEstado(r, deuda.id, ahora);
+        actualizarEstado(r, deuda.id, ahora, generarId);
+        return movimiento;
+      }),
+
+    /** Solo suma lo que falta por pagar y no toca la quincena. */
+    registrarCompraEnCurso: (entrada: EntradaCompraEnCurso): Movimiento =>
+      unidad.ejecutar((r) => {
+        const deuda = deudaVigente(r, entrada.deudaId);
+        if (!usaPlan(deuda)) {
+          throw invalida('Primero configura el día de corte y de pago de la tarjeta');
+        }
+        const totales = validarCuotas(entrada.cuotasTotales);
+        const pagadas = entrada.cuotasPagadas;
+        if (!Number.isInteger(pagadas) || pagadas < 0 || pagadas >= totales) {
+          throw invalida('Las cuotas pagadas deben ser menos que las cuotas totales');
+        }
+        const falta = dividirEnCuotas(crearMonto(entrada.montoTotal), totales)
+          .slice(pagadas)
+          .reduce((t, c) => t + c, 0);
+        const ahora = reloj.ahora();
+        const movimiento: Movimiento = {
+          ...movimientoBase(ahora),
+          id: generarId(),
+          tipo: 'COMPRA_CREDITO',
+          monto: crearMonto(falta),
+          fecha: reloj.hoy(),
+          cuentaId: null,
+          categoriaId: null,
+          deudaId: deuda.id,
+          nota: entrada.nota?.trim() || 'Compra en curso',
+          cuotas: totales - pagadas,
+          primeraCuota: crearMes(entrada.proximaCuota),
+        };
+        r.movimientos.guardar(movimiento);
+        actualizarEstado(r, deuda.id, ahora, generarId);
         return movimiento;
       }),
 
@@ -453,7 +659,7 @@ export function crearCasosDeudas(dependencias: Dependencias) {
         for (const ocurrencia of cubiertas) {
           r.ocurrencias.guardar({ ...ocurrencia, estado: 'PENDIENTE', movimientoId: null });
         }
-        actualizarEstado(r, movimiento.deudaId, reloj.ahora());
+        actualizarEstado(r, movimiento.deudaId, reloj.ahora(), generarId);
       });
       quincena.generarOcurrencias();
     },
@@ -478,7 +684,7 @@ export function crearCasosDeudas(dependencias: Dependencias) {
           nota: 'Ajuste según extracto',
         };
         r.movimientos.guardar(movimiento);
-        actualizarEstado(r, deudaId, ahora);
+        actualizarEstado(r, deudaId, ahora, generarId);
         return movimiento;
       });
       quincena.generarOcurrencias();
@@ -541,6 +747,7 @@ export function crearCasosDeudas(dependencias: Dependencias) {
             cuenta: m.cuentaId ? (nombres.get(m.cuentaId) ?? null) : null,
             medioPago: m.medioPago,
             nota: m.nota,
+            cuotas: m.cuotas && m.cuotas > 1 ? m.cuotas : null,
           };
         });
         const regla = deuda.reglaId ? r.reglas.obtener(deuda.reglaId) : null;

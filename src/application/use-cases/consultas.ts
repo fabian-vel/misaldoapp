@@ -40,7 +40,7 @@ export type OpcionesRegistro = {
   /** Deudas activas, para la pestaña Pago. */
   readonly deudas: readonly { id: string; nombre: string; cuota: Dinero | null; saldo: Dinero }[];
   /** Tarjetas de crédito activas, que sirven como cuenta de un gasto. */
-  readonly tarjetas: readonly { id: string; nombre: string }[];
+  readonly tarjetas: readonly { id: string; nombre: string; aCuotas: boolean }[];
 };
 
 export type MovimientoReciente = {
@@ -173,12 +173,17 @@ export function crearConsultas(dependencias: Dependencias) {
           deudas: activas.map((d) => ({
             id: d.id,
             nombre: d.nombre,
-            cuota: d.cuota,
+            // En una tarjeta con corte, la cuota es la del próximo extracto que falta pagar.
+            cuota:
+              d.tipo === 'TARJETA_CREDITO' && d.diaCorte !== null
+                ? (r.ocurrencias.listarPendientes().find((o) => o.reglaId === d.reglaId)?.monto ??
+                  null)
+                : d.cuota,
             saldo: saldoDeuda(d, r.movimientos.listarPorDeuda(d.id)),
           })),
           tarjetas: activas
             .filter((d) => d.tipo === 'TARJETA_CREDITO')
-            .map(({ id, nombre }) => ({ id, nombre })),
+            .map(({ id, nombre, diaCorte }) => ({ id, nombre, aCuotas: diaCorte !== null })),
         };
       }),
 

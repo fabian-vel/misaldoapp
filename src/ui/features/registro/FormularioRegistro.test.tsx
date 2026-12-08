@@ -39,7 +39,7 @@ const opciones: OpcionesRegistro = {
     },
     { id: 'visa', nombre: 'Visa', cuota: null, saldo: crearDinero(2150000) },
   ],
-  tarjetas: [{ id: 'visa', nombre: 'Visa' }],
+  tarjetas: [{ id: 'visa', nombre: 'Visa', aCuotas: false }],
 };
 
 const escribir = async (digitos: string) => {
@@ -207,5 +207,57 @@ test('un gasto con tarjeta de crédito es una compra y no lleva medio de pago', 
   expect(onGuardar).toHaveBeenCalledWith({
     clase: 'compra',
     datos: { deudaId: 'visa', monto: 3890, categoriaId: 'comida', fecha: '2026-11-22' },
+  });
+});
+
+describe('tarjeta con corte', () => {
+  const conCorte: OpcionesRegistro = {
+    ...opciones,
+    deudas: [
+      ...opciones.deudas.slice(0, 1),
+      { id: 'visa', nombre: 'Visa', cuota: crearMonto(250000), saldo: crearDinero(900000) },
+    ],
+    tarjetas: [{ id: 'visa', nombre: 'Visa', aCuotas: true }],
+  };
+
+  test('una compra se difiere a cuotas', async () => {
+    const onGuardar = jest.fn();
+    await render(
+      <FormularioRegistro
+        opciones={conCorte}
+        inicial={{ tarjetaId: 'visa' }}
+        onGuardar={onGuardar}
+        onCerrar={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('A 1 cuota')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '+' }));
+    await fireEvent.press(screen.getByRole('button', { name: '+' }));
+    expect(screen.getByText('A 3 cuotas')).toBeTruthy();
+    await escribir('9');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar en tarjeta' }));
+    expect(onGuardar).toHaveBeenCalledWith({
+      clase: 'compra',
+      datos: expect.objectContaining({ deudaId: 'visa', monto: 9, cuotas: 3 }),
+    });
+  });
+
+  test('el pago propone la cuota del mes y no ofrece varias cuotas', async () => {
+    const onGuardar = jest.fn();
+    await render(
+      <FormularioRegistro
+        opciones={conCorte}
+        inicial={{ pagarDeudaId: 'visa' }}
+        onGuardar={onGuardar}
+        onCerrar={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Cuota del mes' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Varias cuotas' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Registrar pago' }));
+    expect(onGuardar).toHaveBeenCalledWith({
+      clase: 'pago',
+      datos: expect.objectContaining({ deudaId: 'visa', monto: 250000 }),
+    });
   });
 });

@@ -22,6 +22,9 @@ const resumida = (id: string, cambios: Partial<DeudaResumida> = {}): DeudaResumi
   progreso: 0.42,
   cuotasRestantes: 15,
   proximoPago: null,
+  cupo: null,
+  cupoDisponible: null,
+  diaCorte: null,
   ...cambios,
 });
 
@@ -102,23 +105,27 @@ describe('FormularioDeuda', () => {
     });
   });
 
-  test('una tarjeta usa el saldo actual y puede pagar a fin de mes', async () => {
+  test('una tarjeta pide cupo, corte y día de pago, sin saldo ni cuota', async () => {
     const onCrear = jest.fn();
     await render(<FormularioDeuda onCrear={onCrear} />);
     await fireEvent.press(screen.getByRole('radio', { name: 'Tarjeta' }));
+    expect(screen.queryByLabelText('Saldo actual')).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Visa');
-    await fireEvent.changeText(screen.getByLabelText('Saldo actual'), '2150000');
-    await fireEvent.changeText(screen.getByLabelText('Cuota mensual (opcional)'), '420000');
+    await fireEvent.changeText(screen.getByLabelText('Cupo (opcional)'), '5000000');
+    await fireEvent.changeText(screen.getByLabelText('Día de corte'), '15');
+    const guardar = screen.getByRole('button', { name: 'Guardar deuda' });
+    expect(guardar).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: 'Fin de mes' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar deuda' }));
-    expect(onCrear).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tipo: 'TARJETA_CREDITO',
-        saldoActual: 2150000,
-        cuota: 420000,
-        diaPago: 'ULTIMO',
-      }),
-    );
+    await fireEvent.press(guardar);
+    expect(onCrear).toHaveBeenCalledWith({
+      nombre: 'Visa',
+      acreedor: null,
+      tipo: 'TARJETA_CREDITO',
+      saldoActual: 0,
+      cupo: 5000000,
+      diaCorte: 15,
+      diaPago: 'ULTIMO',
+    });
   });
 
   test('no deja guardar sin nombre', async () => {
@@ -149,6 +156,7 @@ describe('DetalleDeudaVista', () => {
         cuenta: 'Quincena',
         medioPago: 'DEBITO',
         nota: null,
+        cuotas: null,
       },
     ],
   };
@@ -161,6 +169,7 @@ describe('DetalleDeudaVista', () => {
     onEditar: jest.fn(),
     onEliminar: jest.fn(),
     onArchivar: jest.fn(),
+    onCompraEnCurso: jest.fn(),
   });
 
   test('muestra saldo, cuotas e historial y responde a las acciones', async () => {
@@ -238,5 +247,85 @@ describe('DetalleDeudaVista', () => {
     await rerender(<DetalleDeudaVista detalle={{ ...detalle, historial: [] }} hoy={hoy} {...c} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Eliminar deuda' }));
     expect(c.onEliminar).toHaveBeenCalled();
+  });
+
+  describe('tarjeta con corte', () => {
+    const tarjeta: DetalleDeuda = {
+      ...detalle,
+      nombre: 'Visa',
+      tipo: 'TARJETA_CREDITO',
+      cuota: crearMonto(250000),
+      cuotasRestantes: null,
+      cupo: crearDinero(2000000),
+      cupoDisponible: crearDinero(1550000),
+      diaCorte: 15,
+      historial: [
+        {
+          id: 'c1',
+          tipo: 'COMPRA_CREDITO',
+          fecha: crearFecha('2026-11-20'),
+          monto: crearMonto(300000),
+          saldoDespues: crearDinero(300000),
+          cuenta: null,
+          medioPago: null,
+          nota: null,
+          cuotas: 3,
+        },
+      ],
+    };
+
+    test('muestra cupo disponible, cuota del mes y las cuotas de cada compra', async () => {
+      await render(<DetalleDeudaVista detalle={tarjeta} hoy={hoy} {...callbacks()} />);
+      expect(screen.getByText('Cupo disponible')).toBeTruthy();
+      expect(screen.getByText('$ 1.550.000')).toBeTruthy();
+      expect(screen.getByText('Cuota del mes')).toBeTruthy();
+      expect(screen.getByText('Saldo $ 300.000 · 3 cuotas')).toBeTruthy();
+    });
+
+    test('agrega una compra en curso', async () => {
+      const c = callbacks();
+      await render(<DetalleDeudaVista detalle={tarjeta} hoy={hoy} {...c} />);
+      await fireEvent.press(
+        screen.getByRole('button', { name: 'Agregar compra que ya venías pagando' }),
+      );
+      await fireEvent.changeText(screen.getByLabelText('Valor total de la compra'), '1200000');
+      await fireEvent.changeText(screen.getByLabelText('Cuotas totales'), '12');
+      await fireEvent.changeText(screen.getByLabelText('Cuotas ya pagadas'), '5');
+      await fireEvent.press(screen.getByRole('button', { name: /enero 2027/i }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Agregar compra' }));
+      expect(c.onCompraEnCurso).toHaveBeenCalledWith({
+        montoTotal: 1200000,
+        cuotasTotales: 12,
+        cuotasPagadas: 5,
+        proximaCuota: '2027-01',
+      });
+    });
+
+    test('edita cupo y corte, sin opción de refinanciar', async () => {
+      const c = callbacks();
+      await render(<DetalleDeudaVista detalle={tarjeta} hoy={hoy} {...c} />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Editar deuda' }));
+      expect(screen.queryByRole('button', { name: 'Refinanciada' })).toBeNull();
+      await fireEvent.changeText(screen.getByLabelText('Cupo'), '3000000');
+      await fireEvent.changeText(screen.getByLabelText('Día de corte'), '20');
+      await fireEvent.press(screen.getByRole('button', { name: 'Guardar cambios' }));
+      expect(c.onEditar).toHaveBeenCalledWith({
+        nombre: 'Visa',
+        acreedor: null,
+        diaPago: 5,
+        cupo: 3000000,
+        diaCorte: 20,
+      });
+    });
+
+    test('sin corte pide configurarlo y no ofrece compras en curso', async () => {
+      await render(
+        <DetalleDeudaVista detalle={{ ...tarjeta, diaCorte: null }} hoy={hoy} {...callbacks()} />,
+      );
+      expect(screen.getByText(/Configura el día de corte/)).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Agregar compra que ya venías pagando' }),
+      ).toBeNull();
+    });
   });
 });

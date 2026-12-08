@@ -23,6 +23,8 @@ const deuda = (cambios: Partial<Deuda> = {}): Deuda => ({
   estado: 'ACTIVA',
   refinanciadaEn: null,
   archivada: false,
+  cupo: null,
+  diaCorte: null,
   creadoEn: 'x',
   actualizadoEn: 'x',
   ...cambios,

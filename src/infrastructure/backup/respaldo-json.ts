@@ -81,6 +81,8 @@ const esquema = z.object({
         cuentaDestinoId: opcional,
         nota: opcional,
         medioPago: z.enum(MEDIOS_PAGO).nullable(),
+        cuotas: positivo.nullable().default(null),
+        primeraCuota: opcional.default(null),
         creadoEn: texto,
         actualizadoEn: texto,
       }),
@@ -133,6 +135,8 @@ const esquema = z.object({
         // Agregados después de la versión 1: los backups anteriores no los traen.
         refinanciadaEn: fecha.nullable().default(null),
         archivada: z.boolean().default(false),
+        cupo: entero.nullable().default(null),
+        diaCorte: entero.nullable().default(null),
         creadoEn: texto,
         actualizadoEn: texto,
       }),

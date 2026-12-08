@@ -25,6 +25,10 @@ export type Deuda = {
   readonly refinanciadaEn: Fecha | null;
   /** Oculta de las listas; conserva su historial. */
   readonly archivada: boolean;
+  /** Tarjetas: cupo total; el disponible es cupo − saldo. */
+  readonly cupo: Dinero | null;
+  /** Tarjetas: día de corte del extracto (1 a 31; si el mes es corto, el último). */
+  readonly diaCorte: number | null;
   readonly creadoEn: string;
   readonly actualizadoEn: string;
 };

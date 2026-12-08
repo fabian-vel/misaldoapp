@@ -16,6 +16,8 @@ export function gastosPorCategoria(
   const totales = new Map<string | null, number>();
   for (const m of movimientos) {
     if (m.tipo !== 'GASTO' && m.tipo !== 'COMPRA_CREDITO') continue;
+    // Compras en curso: se hicieron antes de usar la app y no tienen categoría.
+    if (m.tipo === 'COMPRA_CREDITO' && m.categoriaId === null) continue;
     if (m.fecha < desde || m.fecha > hasta) continue;
     totales.set(m.categoriaId, (totales.get(m.categoriaId) ?? 0) + m.monto);
   }
