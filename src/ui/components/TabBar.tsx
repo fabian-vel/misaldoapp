@@ -37,9 +37,11 @@ export function TabBar({ state, emitter, navigateToTab, insets }: TabBarProps) {
         onPress={alPresionar}
         className="min-h-11 flex-1 items-center gap-1"
       >
-        <Icono size={22} strokeWidth={1.8} color={activa ? colores.text : colores['text-dim']} />
+        {/* La pestaña elegida se marca con el acento: rayita arriba, ícono y nombre en lima. */}
+        <View className={`-mt-2.5 mb-1 h-[3px] w-6 rounded-full ${activa ? 'bg-accent' : ''}`} />
+        <Icono size={22} strokeWidth={1.8} color={activa ? colores.accent : colores['text-dim']} />
         <Text
-          className={`text-[11px] ${activa ? 'font-body-semibold text-text' : 'font-body-medium text-text-dim'}`}
+          className={`text-[11px] ${activa ? 'font-body-semibold text-accent' : 'font-body-medium text-text-dim'}`}
         >
           {etiqueta}
         </Text>
