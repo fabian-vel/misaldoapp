@@ -49,6 +49,10 @@ Los saldos se ajustan solos.`,
         onVerGastos={() => router.push('/gastos')}
         onEmpezarQuincena={() => router.push('/empezar-quincena')}
         onMovimiento={eliminar}
+        onGuardarNombre={(nombre) => {
+          casos().perfil.guardarNombre(nombre);
+          recargar();
+        }}
       />
     </Screen>
   );

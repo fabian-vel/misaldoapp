@@ -23,7 +23,7 @@ export function casos(): CasosDeUso {
 }
 
 // Grupos que no tocan pagos ni fechas: no hace falta reprogramar los avisos.
-const SIN_AVISOS = new Set(['avisos', 'seguridad']);
+const SIN_AVISOS = new Set(['avisos', 'perfil', 'seguridad']);
 const SOLO_LECTURA = /^(obtener|listar|preparar|previsualizar|exportar|ultimo|planificar)/;
 
 /**

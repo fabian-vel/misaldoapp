@@ -20,6 +20,7 @@ import {
 } from '../../domain/value-objects/fecha';
 import type { Periodo } from '../../domain/value-objects/periodo';
 import type { Dependencias } from './dependencias';
+import { CLAVE_NOMBRE } from './perfil';
 import { crearCasosQuincena, fechaMinimaRegistro } from './quincena';
 
 export type CuentaConSaldo = {
@@ -72,6 +73,8 @@ export type DatosInicio = {
   readonly resumen: ResumenQuincena;
   readonly diasParaSueldo: number;
   readonly sueldoConfigurado: boolean;
+  /** Nombre de quien usa la app; null hasta que lo escriba la primera vez. */
+  readonly nombre: string | null;
   /** Presente desde un día antes del pago, mientras no se confirme. */
   readonly sueldoPorConfirmar: { fecha: Fecha; monto: Dinero } | null;
   /** Pago con el que se puede empezar la quincena en curso; null si ya se empezó. */
@@ -262,6 +265,7 @@ export function crearConsultas(dependencias: Dependencias) {
           resumen,
           diasParaSueldo: diferenciaDias(hoy, periodo.proximoPago),
           sueldoConfigurado: r.reglas.listarActivas().some((regla) => regla.esSueldo),
+          nombre: r.ajustes.obtener(CLAVE_NOMBRE),
           sueldoPorConfirmar: porConfirmar
             ? { fecha: porConfirmar.fecha, monto: porConfirmar.monto }
             : null,

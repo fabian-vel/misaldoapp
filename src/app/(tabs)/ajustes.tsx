@@ -7,6 +7,7 @@ import {
   Repeat,
   Trash2,
   Upload,
+  UserRound,
   Wallet,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -24,6 +25,7 @@ import { Logo } from '@/ui/components/Logo';
 import { Screen } from '@/ui/components/Screen';
 import { AjustesAvisos } from '@/ui/features/ajustes/AjustesAvisos';
 import { BorrarDatos } from '@/ui/features/ajustes/BorrarDatos';
+import { FormularioNombre } from '@/ui/features/perfil/FormularioNombre';
 import { useConsulta } from '@/ui/hooks/use-consulta';
 import { colores } from '@/ui/theme/tokens';
 
@@ -31,6 +33,7 @@ const leer = () => ({
   ...casos().quincena.obtenerConfiguracionSueldo(),
   hora: casos().avisos.obtenerHoraAvisos(),
   bloqueo: casos().seguridad.obtenerBloqueo(),
+  nombre: casos().perfil.obtenerNombre(),
 });
 const flecha = <ChevronRight size={18} strokeWidth={1.8} color={colores['text-dim']} />;
 
@@ -49,9 +52,10 @@ async function exportar() {
 }
 
 export default function AjustesScreen() {
-  const [{ montoQuincena, montoFinDeMes, hora, bloqueo }, recargar] = useConsulta(leer);
+  const [{ montoQuincena, montoFinDeMes, hora, bloqueo, nombre }, recargar] = useConsulta(leer);
   const [permiso, setPermiso] = useState<boolean | null>(null);
   const [borrando, setBorrando] = useState(false);
+  const [editandoNombre, setEditandoNombre] = useState(false);
   useEffect(() => {
     void casos()
       .avisos.tienePermiso()
@@ -150,7 +154,32 @@ export default function AjustesScreen() {
   return (
     <Screen titulo="Ajustes">
       <ScrollView contentContainerClassName="pb-8" showsVerticalScrollIndicator={false}>
-        <Card className="mt-5 py-1">
+        {editandoNombre ? (
+          <View className="mt-5">
+            <FormularioNombre
+              titulo="Cambiar tu nombre"
+              inicial={nombre ?? ''}
+              etiquetaBoton="Guardar"
+              onGuardar={(nuevo) => {
+                casos().perfil.guardarNombre(nuevo);
+                setEditandoNombre(false);
+                recargar();
+              }}
+              onCancelar={() => setEditandoNombre(false)}
+            />
+          </View>
+        ) : (
+          <Card className="mt-5 py-1">
+            <ListRow
+              titulo={nombre ? `Hola, ${nombre}` : 'Tu nombre'}
+              subtitulo="Toca para cambiar tu nombre"
+              Icono={UserRound}
+              derecha={flecha}
+              onPress={() => setEditandoNombre(true)}
+            />
+          </Card>
+        )}
+        <Card className="mt-4 py-1">
           <ListRow
             titulo="Sueldo y días de pago"
             subtitulo={resumen}
@@ -227,6 +256,9 @@ export default function AjustesScreen() {
           </Text>
           <Text className="text-center font-body text-[12px] text-text-dim">
             Tus datos se guardan solo en este teléfono.
+          </Text>
+          <Text className="font-body text-[12px] text-text-dim">
+            Hecho por Ing. Fabián Velásquez
           </Text>
         </Card>
       </ScrollView>

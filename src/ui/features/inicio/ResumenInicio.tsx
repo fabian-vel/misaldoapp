@@ -11,6 +11,7 @@ import { ListRow } from '@/ui/components/ListRow';
 import { Logo } from '@/ui/components/Logo';
 import { ProgressBar } from '@/ui/components/ProgressBar';
 import { formatearFechaCorta, formatearFechaRelativa } from '@/ui/formato';
+import { FormularioNombre } from '@/ui/features/perfil/FormularioNombre';
 import { iconoPorNombre } from '@/ui/iconos';
 
 /** Entró, salió y qué parte de lo disponible ya se usó. */
@@ -48,6 +49,7 @@ type Props = {
   onEmpezarQuincena: () => void;
   /** Tocar un movimiento reciente: ver y eliminar. */
   onMovimiento: (movimiento: MovimientoReciente) => void;
+  onGuardarNombre: (nombre: string) => void;
 };
 
 export function ResumenInicio({
@@ -58,10 +60,27 @@ export function ResumenInicio({
   onVerGastos,
   onEmpezarQuincena,
   onMovimiento,
+  onGuardarNombre,
 }: Props) {
   const { resumen, hoy } = datos;
   const { entro, salio, progreso } = totalesQuincena(resumen);
   const porConfirmar = datos.sueldoPorConfirmar;
+
+  // Lo primero que pide la app es el nombre; el sueldo viene después.
+  if (!datos.nombre) {
+    return (
+      <ScrollView contentContainerClassName="gap-[22px] pb-8 pt-11">
+        <View className="items-center">
+          <Logo tamano={42} />
+        </View>
+        <FormularioNombre
+          titulo="¿Cómo te llamas?"
+          etiquetaBoton="Continuar"
+          onGuardar={onGuardarNombre}
+        />
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
@@ -74,7 +93,7 @@ export function ResumenInicio({
             <Logo tamano={42} />
           </View>
           <EmptyState
-            titulo="Bienvenido a MiSaldo+"
+            titulo={`Hola, ${datos.nombre}. Bienvenido a MiSaldo+`}
             descripcion="Empieza con tu sueldo: con él armamos tus quincenas del 15 y fin de mes, y te avisamos un día antes del pago."
             accion={{ etiqueta: 'Configurar sueldo', onPress: onConfigurarSueldo }}
           />

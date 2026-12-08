@@ -58,6 +58,7 @@ const datos = (cambios: Partial<DatosInicio> = {}): DatosInicio => ({
   resumen: resumen({ disponible: 1840500, ingresos: 3200000, gastos: 1359500 }),
   diasParaSueldo: 8,
   sueldoConfigurado: true,
+  nombre: 'Fabián',
   sueldoPorConfirmar: null,
   inicioPendiente: null,
   cuentas: [],
@@ -67,6 +68,7 @@ const datos = (cambios: Partial<DatosInicio> = {}): DatosInicio => ({
 });
 
 const onMovimiento = jest.fn();
+const onGuardarNombre = jest.fn();
 
 test('muestra disponible, días para el sueldo y estado vacío', async () => {
   await render(
@@ -77,6 +79,7 @@ test('muestra disponible, días para el sueldo y estado vacío', async () => {
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
       onMovimiento={onMovimiento}
+      onGuardarNombre={onGuardarNombre}
       datos={datos()}
     />,
   );
@@ -99,6 +102,7 @@ test('pide configurar el sueldo si no existe', async () => {
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
       onMovimiento={onMovimiento}
+      onGuardarNombre={onGuardarNombre}
       datos={datos({ sueldoConfigurado: false })}
     />,
   );
@@ -116,6 +120,7 @@ test('avisa si el sueldo está atrasado', async () => {
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
       onMovimiento={onMovimiento}
+      onGuardarNombre={onGuardarNombre}
       datos={datos({ diasParaSueldo: -2 })}
     />,
   );
@@ -131,6 +136,7 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
       onMovimiento={onMovimiento}
+      onGuardarNombre={onGuardarNombre}
       datos={datos({
         cuentas: [{ id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', saldo: d(320000) }],
         proximosPagos: [
@@ -170,6 +176,7 @@ test('ofrece confirmar la quincena cuando ya llegó', async () => {
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
       onMovimiento={onMovimiento}
+      onGuardarNombre={onGuardarNombre}
       datos={datos({
         sueldoPorConfirmar: { fecha: crearFecha('2026-11-30'), monto: crearMonto(3200000) },
       })}
@@ -190,10 +197,30 @@ test('ofrece empezar con la quincena en curso', async () => {
       onVerGastos={jest.fn()}
       onEmpezarQuincena={onEmpezarQuincena}
       onMovimiento={onMovimiento}
+      onGuardarNombre={onGuardarNombre}
       datos={datos({ inicioPendiente: crearFecha('2026-11-15') })}
     />,
   );
   expect(screen.getByText('¿Ya te llegó la quincena del 15 nov?')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Empezar' }));
   expect(onEmpezarQuincena).toHaveBeenCalled();
+});
+
+test('la primera vez pide el nombre antes que el sueldo', async () => {
+  await render(
+    <ResumenInicio
+      onConfirmar={jest.fn()}
+      onVerCuentas={jest.fn()}
+      onConfigurarSueldo={jest.fn()}
+      onVerGastos={jest.fn()}
+      onEmpezarQuincena={jest.fn()}
+      onMovimiento={onMovimiento}
+      onGuardarNombre={onGuardarNombre}
+      datos={datos({ nombre: null, sueldoConfigurado: false })}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: 'Configurar sueldo' })).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Tu nombre'), 'Fabián');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
+  expect(onGuardarNombre).toHaveBeenCalledWith('Fabián');
 });
