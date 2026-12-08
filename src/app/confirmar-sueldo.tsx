@@ -10,7 +10,7 @@ import { FormularioConfirmacion } from '@/ui/features/quincena/FormularioConfirm
 
 export default function ConfirmarSueldoScreen() {
   const [preparacion] = useState(() => casos().quincena.prepararConfirmacion());
-  const [categorias] = useState(() => casos().consultas.obtenerOpcionesRegistro().categorias);
+  const [opciones] = useState(() => casos().consultas.obtenerOpcionesRegistro());
 
   if (!preparacion) {
     return (
@@ -31,7 +31,9 @@ export default function ConfirmarSueldoScreen() {
   return (
     <FormularioConfirmacion
       preparacion={preparacion}
-      categorias={categorias}
+      categorias={opciones.categorias}
+      // La bolsa va primero: el sobrante sale de ella.
+      cuentas={opciones.cuentas.slice(1)}
       previsualizar={(fecha: Fecha) => casos().quincena.previsualizarCorte(fecha)}
       onConfirmar={confirmar}
       onCerrar={() => router.back()}

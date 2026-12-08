@@ -44,7 +44,9 @@ describe('FormularioConfirmacion', () => {
   const categorias = {
     INGRESO: [cat('horas', 'Horas extra', 'INGRESO'), cat('bono', 'Bono', 'INGRESO')],
     DESCUENTO: [cat('libranza', 'Libranza', 'DESCUENTO')],
+    GASTO: [cat('ocio', 'Ocio', 'GASTO')],
   };
+  const cuentas = [{ id: 'nequi', nombre: 'Nequi' }];
 
   test('confirma con fecha real y novedades, mostrando el corte', async () => {
     const onConfirmar = jest.fn();
@@ -53,12 +55,13 @@ describe('FormularioConfirmacion', () => {
       <FormularioConfirmacion
         preparacion={preparacion}
         categorias={categorias}
+        cuentas={cuentas}
         previsualizar={previsualizar}
         onConfirmar={onConfirmar}
         onCerrar={jest.fn()}
       />,
     );
-    expect(screen.getByText('$ 1.286.600')).toBeTruthy();
+    expect(screen.getAllByText('$ 1.286.600')).toHaveLength(2);
     await fireEvent.press(screen.getByRole('button', { name: 'No, otro valor' }));
     expect(screen.getByDisplayValue('$ 3.000.000')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Motivo'), 'Bono de fin de año');
@@ -80,6 +83,7 @@ describe('FormularioConfirmacion', () => {
       monto: 3000000,
       fechaReal: '2026-11-29',
       nota: 'Bono de fin de año',
+      reparto: [],
       novedades: [
         { tipo: 'INGRESO', categoriaId: 'bono', monto: 250000 },
         { tipo: 'DESCUENTO', categoriaId: 'libranza', monto: 100000 },
@@ -93,6 +97,7 @@ describe('FormularioConfirmacion', () => {
       <FormularioConfirmacion
         preparacion={preparacion}
         categorias={categorias}
+        cuentas={cuentas}
         previsualizar={() => corte}
         onConfirmar={onConfirmar}
         onCerrar={jest.fn()}
@@ -105,8 +110,42 @@ describe('FormularioConfirmacion', () => {
       monto: 3000000,
       fechaReal: '2026-11-30',
       nota: null,
+      reparto: [],
       novedades: [],
     });
+  });
+
+  test('reparte el sobrante entre una cuenta y un gasto', async () => {
+    const onConfirmar = jest.fn();
+    await render(
+      <FormularioConfirmacion
+        preparacion={preparacion}
+        categorias={categorias}
+        cuentas={cuentas}
+        previsualizar={() => corte}
+        onConfirmar={onConfirmar}
+        onCerrar={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('Te sobraron $ 1.286.600, ¿a dónde van?')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Valor a repartir'), '2000000');
+    expect(screen.getByText('Supera lo que queda por repartir.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Valor a repartir'), '1000000');
+    await fireEvent.press(screen.getByRole('button', { name: 'Agregar' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Un gasto' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Todo lo que queda' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Agregar' }));
+    expect(screen.getByText('$ 0')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sí, confirmar' }));
+    expect(onConfirmar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reparto: [
+          { tipo: 'TRANSFERENCIA', cuentaDestinoId: 'nequi', monto: 1000000 },
+          { tipo: 'GASTO', categoriaId: 'ocio', monto: 286600 },
+        ],
+      }),
+    );
   });
 
   test('el primer sueldo se confirma sin corte', async () => {
@@ -114,6 +153,7 @@ describe('FormularioConfirmacion', () => {
       <FormularioConfirmacion
         preparacion={preparacion}
         categorias={categorias}
+        cuentas={cuentas}
         previsualizar={() => null}
         onConfirmar={jest.fn()}
         onCerrar={jest.fn()}
@@ -129,6 +169,7 @@ describe('FormularioConfirmacion', () => {
       <FormularioConfirmacion
         preparacion={{ ...preparacion, fechasPosibles: [] }}
         categorias={categorias}
+        cuentas={cuentas}
         previsualizar={() => null}
         onConfirmar={jest.fn()}
         onCerrar={jest.fn()}

@@ -23,6 +23,8 @@ import { Segmented } from '@/ui/components/Segmented';
 import { formatearFechaCorta } from '@/ui/formato';
 import { colores } from '@/ui/theme/tokens';
 
+import { RepartoSobrante, type ParteReparto } from './RepartoSobrante';
+
 type NovedadLista = Novedad & { clave: number; nombre: string };
 
 function Fila({
@@ -73,7 +75,13 @@ function ResumenCorte({ corte }: { corte: CorteQuincena }) {
 
 type Props = {
   preparacion: PreparacionConfirmacion;
-  categorias: { INGRESO: readonly Categoria[]; DESCUENTO: readonly Categoria[] };
+  categorias: {
+    INGRESO: readonly Categoria[];
+    DESCUENTO: readonly Categoria[];
+    GASTO: readonly Categoria[];
+  };
+  /** Cuentas a las que se puede pasar el sobrante (sin la bolsa). */
+  cuentas: readonly { id: string; nombre: string }[];
   previsualizar: (fechaReal: Fecha) => CorteQuincena | null;
   onConfirmar: (entrada: EntradaConfirmacion) => void;
   onCerrar: () => void;
@@ -82,6 +90,7 @@ type Props = {
 export function FormularioConfirmacion({
   preparacion,
   categorias,
+  cuentas,
   previsualizar,
   onConfirmar,
   onCerrar,
@@ -99,9 +108,11 @@ export function FormularioConfirmacion({
   const [error, setError] = useState<string | null>(null);
   const [otroValor, setOtroValor] = useState(false);
   const [nota, setNota] = useState('');
+  const [partes, setPartes] = useState<ParteReparto[]>([]);
 
   const corte = fecha ? previsualizar(fecha) : null;
   const monto = Number(digitos || '0');
+  const repartido = partes.reduce((t, p) => t + p.monto, 0);
   const neto = novedades.reduce((t, n) => t + (n.tipo === 'INGRESO' ? n.monto : -n.monto), 0);
   const listaNueva = categorias[tipoNueva];
   const elegidaNueva = listaNueva.find((c) => c.id === categoriaNueva) ?? listaNueva[0];
@@ -129,6 +140,7 @@ export function FormularioConfirmacion({
         monto,
         fechaReal: fecha,
         nota: otroValor ? nota : null,
+        reparto: partes.map(({ clave: _c, nombre: _n, ...parte }) => parte),
         novedades: novedades.map(({ tipo, categoriaId, monto: valor }) => ({
           tipo,
           categoriaId,
@@ -194,7 +206,10 @@ export function FormularioConfirmacion({
             <Segmented
               etiquetaAccesible="Fecha real del pago"
               valor={fecha}
-              onChange={setFecha}
+              onChange={(nueva) => {
+                setFecha(nueva);
+                setPartes([]); // otro día cambia el sobrante
+              }}
               opciones={fechasPosibles.map((f) => ({
                 valor: f,
                 etiqueta: `Llegó el ${formatearFechaCorta(f)}`,
@@ -278,6 +293,15 @@ export function FormularioConfirmacion({
             ) : null}
 
             {corte ? <ResumenCorte corte={corte} /> : null}
+            {corte && corte.sobrante > 0 ? (
+              <RepartoSobrante
+                sobrante={corte.sobrante}
+                cuentas={cuentas}
+                categorias={categorias.GASTO}
+                partes={partes}
+                onChange={setPartes}
+              />
+            ) : null}
           </ScrollView>
 
           <View className="gap-2">
@@ -285,7 +309,7 @@ export function FormularioConfirmacion({
               <Text className="text-center font-body text-[13px] text-text-muted">
                 Nueva quincena:{' '}
                 <Text className="font-body-semibold text-text">
-                  {formatearDinero(crearDinero(corte.sobrante + monto + neto))}
+                  {formatearDinero(crearDinero(corte.sobrante - repartido + monto + neto))}
                 </Text>
               </Text>
             ) : null}

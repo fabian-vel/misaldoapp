@@ -365,6 +365,83 @@ describe('corte y sobrante', () => {
   });
 });
 
+describe('reparto del sobrante al confirmar', () => {
+  const OCIO = 'cat-gasto-ocio';
+  let nequi: string;
+  const confirmarRepartiendo = (
+    reparto: Parameters<typeof quincena.confirmarSueldo>[0]['reparto'],
+  ) => {
+    entorno.irA('2026-11-30');
+    return quincena.confirmarSueldo({
+      ocurrenciaId: pendiente('2026-11-30').id,
+      monto: 3200000,
+      fechaReal: '2026-11-30',
+      reparto,
+    });
+  };
+  beforeEach(() => {
+    nequi = crearCasosCuentas(entorno.dependencias).crearCuenta({
+      nombre: 'Nequi',
+      tipo: 'BILLETERA',
+    }).id;
+    confirmar('2026-11-15');
+    gastar(1000000, '2026-11-20');
+  });
+
+  test('pasa parte a una billetera y otra a un gasto; el resto sigue en la quincena', () => {
+    const { corte } = confirmarRepartiendo([
+      { tipo: 'TRANSFERENCIA', cuentaDestinoId: nequi, monto: 1200000 },
+      { tipo: 'GASTO', categoriaId: OCIO, monto: 300000, nota: 'Cine' },
+    ]);
+    expect(corte).toMatchObject({ transferidoSalida: 1200000, sobrante: 500000 });
+    expect(quincena.obtenerResumenQuincena().resumen).toMatchObject({
+      saldoAnterior: 500000,
+      disponible: 3700000,
+    });
+    const saldos = crearConsultas(entorno.dependencias).obtenerCuentas().cuentas;
+    expect(saldos.find((c) => c.id === nequi)?.saldo).toBe(1200000);
+    const gasto = entorno.repos.movimientos.listar().find((m) => m.nota === 'Cine');
+    expect(gasto).toMatchObject({ fecha: '2026-11-29', cuentaId: 'cuenta-quincena' });
+  });
+
+  test('no deja repartir más que el sobrante y no guarda nada', () => {
+    expect(
+      codigoDe(() =>
+        confirmarRepartiendo([{ tipo: 'TRANSFERENCIA', cuentaDestinoId: nequi, monto: 2000001 }]),
+      ),
+    ).toBe('DISPONIBLE_INSUFICIENTE');
+    expect(pendiente('2026-11-30').estado).toBe('PENDIENTE');
+    expect(entorno.repos.movimientos.listar()).toHaveLength(2);
+  });
+
+  test('un sobrante negativo no se reparte', () => {
+    gastar(2500000, '2026-11-25');
+    expect(
+      codigoDe(() => confirmarRepartiendo([{ tipo: 'GASTO', categoriaId: OCIO, monto: 1000 }])),
+    ).toBe('DISPONIBLE_INSUFICIENTE');
+  });
+
+  test('rechaza la bolsa como destino y categorías que no son de gasto', () => {
+    expect(
+      codigoDe(() =>
+        confirmarRepartiendo([
+          { tipo: 'TRANSFERENCIA', cuentaDestinoId: 'cuenta-quincena', monto: 1000 },
+        ]),
+      ),
+    ).toBe('CUENTA_INVALIDA');
+    expect(
+      codigoDe(() => confirmarRepartiendo([{ tipo: 'GASTO', categoriaId: BONO, monto: 1000 }])),
+    ).toBe('CATEGORIA_INVALIDA');
+  });
+
+  test('deshacer la confirmación también deshace el reparto', () => {
+    confirmarRepartiendo([{ tipo: 'TRANSFERENCIA', cuentaDestinoId: nequi, monto: 500000 }]);
+    quincena.deshacerConfirmacionSueldo(quincena.ultimoSueldoConfirmado()?.ocurrenciaId ?? '');
+    expect(entorno.repos.movimientos.listar()).toHaveLength(2);
+    expect(disponible()).toBe(2000000);
+  });
+});
+
 describe('resumen de la quincena vigente', () => {
   test('sin sueldo confirmado usa la quincena programada', () => {
     entorno.irA('2026-11-22');

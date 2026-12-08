@@ -29,7 +29,7 @@ import {
   siguientePagoProgramado,
   type Periodo,
 } from '../../domain/value-objects/periodo';
-import { categoriaDeTipo, horaAvisos, type Dependencias } from './dependencias';
+import { categoriaDeTipo, cuentaActiva, horaAvisos, type Dependencias } from './dependencias';
 
 const VENTANA_DIAS = 60;
 const CATEGORIA_SUELDO = 'cat-ingreso-sueldo';
@@ -51,6 +51,16 @@ export type Novedad = {
   readonly nota?: string | null;
 };
 
+/** A dónde va el sobrante de la quincena que se cierra; lo no repartido se queda en la bolsa. */
+export type Reparto =
+  | { readonly tipo: 'TRANSFERENCIA'; readonly cuentaDestinoId: string; readonly monto: number }
+  | {
+      readonly tipo: 'GASTO';
+      readonly categoriaId: string;
+      readonly monto: number;
+      readonly nota?: string | null;
+    };
+
 export type EntradaConfirmacion = {
   readonly ocurrenciaId: string;
   readonly monto: number;
@@ -58,6 +68,7 @@ export type EntradaConfirmacion = {
   readonly novedades?: readonly Novedad[];
   /** Motivo si llegó otro valor; el monto cambia solo esta quincena, no la configuración. */
   readonly nota?: string | null;
+  readonly reparto?: readonly Reparto[];
 };
 
 export type ConfiguracionSueldo = {
@@ -422,8 +433,55 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
           movimientoId: principal.id,
         });
 
-        if (!previa) return { periodo, corte: null };
+        const reparto = entrada.reparto ?? [];
+        if (!previa) {
+          if (reparto.length > 0) {
+            throw new ErrorDominio('DISPONIBLE_INSUFICIENTE', 'No hay sobrante para repartir');
+          }
+          return { periodo, corte: null };
+        }
         const fechaFin = sumarDias(fechaReal, -1);
+        const periodoCerrado = periodoDeCorte(previa.fechaReal, fechaFin, previa.ocurrencia.fecha);
+        if (reparto.length > 0) {
+          const bolsa = r.cuentas.obtenerBolsa();
+          const { sobrante } = calcularCorte(bolsa, periodoCerrado, r.movimientos.listar());
+          const total = reparto.reduce((t, parte) => t + crearMonto(parte.monto), 0);
+          if (total > sobrante) {
+            throw new ErrorDominio('DISPONIBLE_INSUFICIENTE', 'Lo repartido supera el sobrante');
+          }
+          // Va en el último día de la quincena que se cierra y ligado al sueldo: sale en ese
+          // corte y deshacer la confirmación también lo borra.
+          const comun = { ...base, fecha: fechaFin, cuentaId: bolsa.id, medioPago: null };
+          for (const parte of reparto) {
+            if (parte.tipo === 'TRANSFERENCIA') {
+              if (cuentaActiva(r, parte.cuentaDestinoId).id === bolsa.id) {
+                throw new ErrorDominio(
+                  'CUENTA_INVALIDA',
+                  'El origen y el destino deben ser distintos',
+                );
+              }
+              r.movimientos.guardar({
+                ...comun,
+                id: generarId(),
+                tipo: 'TRANSFERENCIA',
+                monto: crearMonto(parte.monto),
+                cuentaDestinoId: parte.cuentaDestinoId,
+                categoriaId: null,
+                nota: null,
+              });
+            } else {
+              categoriaDeTipo(r, parte.categoriaId, 'GASTO');
+              r.movimientos.guardar({
+                ...comun,
+                id: generarId(),
+                tipo: 'GASTO',
+                monto: crearMonto(parte.monto),
+                categoriaId: parte.categoriaId,
+                nota: parte.nota?.trim() || null,
+              });
+            }
+          }
+        }
         r.cortes.guardar({
           id: generarId(),
           fechaInicio: previa.fechaReal,
@@ -433,7 +491,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         });
         const corte = calcularCorte(
           r.cuentas.obtenerBolsa(),
-          periodoDeCorte(previa.fechaReal, fechaFin, previa.ocurrencia.fecha),
+          periodoCerrado,
           r.movimientos.listar(),
         );
         return { periodo, corte };
