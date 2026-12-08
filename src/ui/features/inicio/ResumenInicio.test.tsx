@@ -59,6 +59,7 @@ const datos = (cambios: Partial<DatosInicio> = {}): DatosInicio => ({
   diasParaSueldo: 8,
   sueldoConfigurado: true,
   nombre: 'Fabián',
+  cupoTarjetas: null,
   sueldoPorConfirmar: null,
   inicioPendiente: null,
   cuentas: [],
@@ -223,4 +224,21 @@ test('la primera vez pide el nombre antes que el sueldo', async () => {
   await fireEvent.changeText(screen.getByLabelText('Tu nombre'), 'Fabián');
   await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
   expect(onGuardarNombre).toHaveBeenCalledWith('Fabián');
+});
+
+test('muestra el cupo de las tarjetas aparte del disponible', async () => {
+  await render(
+    <ResumenInicio
+      onConfirmar={jest.fn()}
+      onVerCuentas={jest.fn()}
+      onConfigurarSueldo={jest.fn()}
+      onVerGastos={jest.fn()}
+      onEmpezarQuincena={jest.fn()}
+      onMovimiento={onMovimiento}
+      onGuardarNombre={onGuardarNombre}
+      datos={datos({ cupoTarjetas: d(1850000) })}
+    />,
+  );
+  expect(screen.getByText('Cupo en tarjetas')).toBeTruthy();
+  expect(screen.getByText('$ 1.850.000')).toBeTruthy();
 });

@@ -67,6 +67,19 @@ export type DatosGastos = {
 
 type PagoProgramado = { id: string; nombre: string; fecha: Fecha; monto: Dinero };
 
+function cupoTarjetas(r: Repositorios): Dinero | null {
+  const tarjetas = r.deudas
+    .listar()
+    .filter((d) => d.tipo === 'TARJETA_CREDITO' && !d.archivada && d.cupo !== null);
+  if (tarjetas.length === 0) return null;
+  return crearDinero(
+    tarjetas.reduce(
+      (total, d) => total + (d.cupo ?? 0) - saldoDeuda(d, r.movimientos.listarPorDeuda(d.id)),
+      0,
+    ),
+  );
+}
+
 export type DatosInicio = {
   readonly hoy: Fecha;
   readonly periodo: Periodo;
@@ -75,6 +88,8 @@ export type DatosInicio = {
   readonly sueldoConfigurado: boolean;
   /** Nombre de quien usa la app; null hasta que lo escriba la primera vez. */
   readonly nombre: string | null;
+  /** Cupo libre sumado de las tarjetas con cupo; aparte del disponible, porque es plata prestada. */
+  readonly cupoTarjetas: Dinero | null;
   /** Presente desde un día antes del pago, mientras no se confirme. */
   readonly sueldoPorConfirmar: { fecha: Fecha; monto: Dinero } | null;
   /** Pago con el que se puede empezar la quincena en curso; null si ya se empezó. */
@@ -266,6 +281,7 @@ export function crearConsultas(dependencias: Dependencias) {
           diasParaSueldo: diferenciaDias(hoy, periodo.proximoPago),
           sueldoConfigurado: r.reglas.listarActivas().some((regla) => regla.esSueldo),
           nombre: r.ajustes.obtener(CLAVE_NOMBRE),
+          cupoTarjetas: cupoTarjetas(r),
           sueldoPorConfirmar: porConfirmar
             ? { fecha: porConfirmar.fecha, monto: porConfirmar.monto }
             : null,

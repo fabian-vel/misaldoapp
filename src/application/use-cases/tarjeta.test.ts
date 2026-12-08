@@ -290,3 +290,12 @@ describe('pagar una deuda con la tarjeta', () => {
     ).toBe('DEUDA_INVALIDA');
   });
 });
+
+test('Inicio muestra el cupo libre de las tarjetas sin sumarlo al disponible', () => {
+  const consultas = crearConsultas(p.entorno.dependencias);
+  expect(consultas.obtenerInicio().cupoTarjetas).toBeNull();
+  comprar(visa().id, 500000);
+  const inicio = consultas.obtenerInicio();
+  expect(inicio.cupoTarjetas).toBe(1500000);
+  expect(inicio.resumen.disponible).toBe(0);
+});

@@ -140,6 +140,17 @@ export function ResumenInicio({
             <Amount valor={salio} signo="gasto" />
           </View>
         </View>
+        {datos.cupoTarjetas !== null ? (
+          <View className="flex-row items-center justify-between border-t border-border pt-3">
+            <View>
+              <Text className="font-body text-[13px] text-text-muted">Cupo en tarjetas</Text>
+              <Text className="font-body text-[11px] text-text-dim">
+                No se suma a tu disponible
+              </Text>
+            </View>
+            <Amount valor={datos.cupoTarjetas} />
+          </View>
+        ) : null}
       </Card>
 
       {datos.cuentas.length > 0 ? (
