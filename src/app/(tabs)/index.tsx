@@ -45,6 +45,7 @@ Los saldos se ajustan solos.`,
         datos={datos}
         onConfirmar={() => router.push('/confirmar-sueldo')}
         onVerCuentas={() => router.push('/cuentas')}
+        onMoverPlata={() => router.push('/transferir')}
         onConfigurarSueldo={() => router.push('/sueldo')}
         onVerGastos={() => router.push('/gastos')}
         onEmpezarQuincena={() => router.push('/empezar-quincena')}

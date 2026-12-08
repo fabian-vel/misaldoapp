@@ -1,3 +1,4 @@
+import { ArrowLeftRight } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { DatosInicio, MovimientoReciente } from '@/application/use-cases/consultas';
@@ -6,6 +7,7 @@ import { crearDinero, formatearDinero } from '@/domain/value-objects/dinero';
 import { Amount } from '@/ui/components/Amount';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { Card } from '@/ui/components/Card';
+import { Chip } from '@/ui/components/Chip';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { ListRow } from '@/ui/components/ListRow';
 import { Logo } from '@/ui/components/Logo';
@@ -44,6 +46,8 @@ type Props = {
   datos: DatosInicio;
   onConfirmar: () => void;
   onVerCuentas: () => void;
+  /** Abre Transferir: retirar del cajero o pasar plata entre cuentas. */
+  onMoverPlata: () => void;
   onConfigurarSueldo: () => void;
   onVerGastos: () => void;
   onEmpezarQuincena: () => void;
@@ -56,6 +60,7 @@ export function ResumenInicio({
   datos,
   onConfirmar,
   onVerCuentas,
+  onMoverPlata,
   onConfigurarSueldo,
   onVerGastos,
   onEmpezarQuincena,
@@ -170,6 +175,9 @@ export function ResumenInicio({
                 <Amount valor={cuenta.saldo} />
               </View>
             ))}
+          </View>
+          <View className="items-start">
+            <Chip etiqueta="Retirar o mover plata" Icono={ArrowLeftRight} onPress={onMoverPlata} />
           </View>
         </View>
       ) : null}

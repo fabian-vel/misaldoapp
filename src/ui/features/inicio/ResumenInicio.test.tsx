@@ -76,6 +76,7 @@ test('muestra disponible, días para el sueldo y estado vacío', async () => {
     <ResumenInicio
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
+      onMoverPlata={jest.fn()}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
@@ -99,6 +100,7 @@ test('pide configurar el sueldo si no existe', async () => {
     <ResumenInicio
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
+      onMoverPlata={jest.fn()}
       onConfigurarSueldo={onConfigurarSueldo}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
@@ -117,6 +119,7 @@ test('avisa si el sueldo está atrasado', async () => {
     <ResumenInicio
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
+      onMoverPlata={jest.fn()}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
@@ -129,10 +132,12 @@ test('avisa si el sueldo está atrasado', async () => {
 });
 
 test('lista cuentas, próximos pagos y movimientos', async () => {
+  const onMoverPlata = jest.fn();
   await render(
     <ResumenInicio
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
+      onMoverPlata={onMoverPlata}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
@@ -161,6 +166,8 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
   );
   expect(screen.getByText('Nequi')).toBeTruthy();
   expect(screen.getByText('$ 320.000')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Retirar o mover plata' }));
+  expect(onMoverPlata).toHaveBeenCalled();
   expect(screen.getByText('Mañana')).toBeTruthy();
   expect(screen.getByText('Netflix')).toBeTruthy();
   expect(screen.getByText('Quincena · Hoy')).toBeTruthy();
@@ -175,6 +182,7 @@ test('ofrece confirmar la quincena cuando ya llegó', async () => {
     <ResumenInicio
       onConfirmar={onConfirmar}
       onVerCuentas={jest.fn()}
+      onMoverPlata={jest.fn()}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
@@ -196,6 +204,7 @@ test('ofrece empezar con la quincena en curso', async () => {
     <ResumenInicio
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
+      onMoverPlata={jest.fn()}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={onEmpezarQuincena}
@@ -214,6 +223,7 @@ test('la primera vez pide el nombre antes que el sueldo', async () => {
     <ResumenInicio
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
+      onMoverPlata={jest.fn()}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
@@ -233,6 +243,7 @@ test('muestra el cupo de las tarjetas aparte del disponible', async () => {
     <ResumenInicio
       onConfirmar={jest.fn()}
       onVerCuentas={jest.fn()}
+      onMoverPlata={jest.fn()}
       onConfigurarSueldo={jest.fn()}
       onVerGastos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
