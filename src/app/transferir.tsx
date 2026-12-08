@@ -7,6 +7,7 @@ import { FormularioTransferencia } from '@/ui/features/cuentas/FormularioTransfe
 
 export default function TransferirScreen() {
   const [{ cuentas }] = useState(() => casos().consultas.obtenerCuentas());
+  const [{ hoy, fechaMinima }] = useState(() => casos().consultas.obtenerOpcionesRegistro());
 
   const transferir = (entrada: EntradaTransferencia) => {
     casos().movimientos.transferirEntreCuentas(entrada);
@@ -16,6 +17,8 @@ export default function TransferirScreen() {
   return (
     <FormularioTransferencia
       cuentas={cuentas}
+      hoy={hoy}
+      fechaMinima={fechaMinima}
       onTransferir={transferir}
       onCerrar={() => router.back()}
     />

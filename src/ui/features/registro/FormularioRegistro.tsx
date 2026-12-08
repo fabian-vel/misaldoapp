@@ -1,4 +1,4 @@
-import { CalendarDays, CreditCard, Wallet, X } from 'lucide-react-native';
+import { CreditCard, Wallet, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,13 +9,13 @@ import type { EntradaMovimiento } from '@/application/use-cases/movimientos';
 import type { MedioPago } from '@/domain/entities/movimiento';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
 import { crearDinero } from '@/domain/value-objects/dinero';
-import { diferenciaDias, sumarDias, type Fecha } from '@/domain/value-objects/fecha';
+import type { Fecha } from '@/domain/value-objects/fecha';
 import { Amount } from '@/ui/components/Amount';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { Chip } from '@/ui/components/Chip';
 import { Keypad } from '@/ui/components/Keypad';
 import { Segmented } from '@/ui/components/Segmented';
-import { formatearFechaRelativa } from '@/ui/formato';
+import { SelectorFecha } from '@/ui/components/SelectorFecha';
 import { colores } from '@/ui/theme/tokens';
 
 type Tipo = EntradaMovimiento['tipo'] | 'PAGO';
@@ -92,12 +92,6 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
   );
   const [medio, setMedio] = useState(0);
   const [fecha, setFecha] = useState<Fecha>(opciones.hoy);
-  const [eligiendoFecha, setEligiendoFecha] = useState(false);
-  // De hoy hacia atrás, hasta el inicio de la quincena abierta.
-  const fechas = Array.from(
-    { length: Math.max(diferenciaDias(opciones.fechaMinima, opciones.hoy), 0) + 1 },
-    (_, i) => sumarDias(opciones.hoy, -i),
-  );
   const [error, setError] = useState<string | null>(null);
   const [modoPago, setModoPago] = useState<'una' | 'varias' | 'todo'>('una');
   const [nCuotas, setNCuotas] = useState(2);
@@ -243,13 +237,13 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
           />
         </View>
 
+        <SelectorFecha
+          hoy={opciones.hoy}
+          fechaMinima={opciones.fechaMinima}
+          valor={fecha}
+          onChange={setFecha}
+        />
         <View className="flex-row flex-wrap justify-center gap-1.5">
-          <Chip
-            etiqueta={formatearFechaRelativa(fecha, opciones.hoy)}
-            Icono={CalendarDays}
-            seleccionado={eligiendoFecha}
-            onPress={() => setEligiendoFecha(!eligiendoFecha)}
-          />
           {esPago ? null : (
             <Chip
               etiqueta={cuentaElegida?.nombre ?? 'Quincena'}
@@ -265,26 +259,6 @@ export function FormularioRegistro({ opciones, inicial, onGuardar, onCerrar }: P
             />
           ) : null}
         </View>
-
-        {eligiendoFecha ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-1.5"
-          >
-            {fechas.map((f) => (
-              <Chip
-                key={f}
-                etiqueta={formatearFechaRelativa(f, opciones.hoy)}
-                seleccionado={f === fecha}
-                onPress={() => {
-                  setFecha(f);
-                  setEligiendoFecha(false);
-                }}
-              />
-            ))}
-          </ScrollView>
-        ) : null}
 
         {esPago && opciones.deudas.length === 0 ? (
           <Text className="text-center font-body text-[13px] text-text-muted">

@@ -88,7 +88,7 @@ test('cambia fecha, cuenta, medio y categoría', async () => {
   const onGuardar = jest.fn();
   await renderizar(onGuardar);
   await escribir('5');
-  await fireEvent.press(screen.getByRole('button', { name: 'Hoy' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Hoy · cambiar' }));
   // Solo ofrece días de la quincena abierta: del 22 hacia atrás hasta el 15.
   expect(screen.getByRole('button', { name: '15 nov' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '14 nov' })).toBeNull();

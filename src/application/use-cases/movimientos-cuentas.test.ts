@@ -207,6 +207,20 @@ describe('transferirEntreCuentas', () => {
     expect(saldo(BOLSA)).toBe(-1000);
   });
 
+  test('una transferencia con otra fecha también debe caer en la quincena abierta', () => {
+    const billetera = nuevaBilletera(50000);
+    const pasar = (fecha: string) =>
+      movimientos.transferirEntreCuentas({
+        monto: 1000,
+        cuentaOrigenId: billetera.id,
+        cuentaDestinoId: BOLSA,
+        fecha,
+      });
+    expect(codigoDe(() => pasar('2026-11-14'))).toBe('FECHA_INVALIDA');
+    pasar('2026-11-15');
+    expect(saldo(BOLSA)).toBe(1000);
+  });
+
   test('traer plata a la bolsa desde otra cuenta sube el disponible', () => {
     const billetera = nuevaBilletera(50000);
     movimientos.transferirEntreCuentas({

@@ -116,6 +116,7 @@ export function crearCasosMovimientos(dependencias: Dependencias) {
       unidad.ejecutar((r) => {
         const monto = crearMonto(entrada.monto);
         const fecha = entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy();
+        if (fecha !== reloj.hoy()) validarFechaRegistro(r, reloj.hoy(), fecha);
         validarTransferencia(r, reloj, {
           monto,
           fecha,

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { CuentaConSaldo } from '@/application/use-cases/consultas';
 import { crearDinero } from '@/domain/value-objects/dinero';
+import { crearFecha } from '@/domain/value-objects/fecha';
 
 import { FormularioTransferencia } from './FormularioTransferencia';
 import { ListaCuentas } from './ListaCuentas';
@@ -11,6 +12,8 @@ const cuentas: CuentaConSaldo[] = [
   { id: 'n', nombre: 'Nequi', tipo: 'BILLETERA', saldo: crearDinero(20000) },
   { id: 'a', nombre: 'Ahorros', tipo: 'AHORRO', saldo: crearDinero(0) },
 ];
+
+const hoy = crearFecha('2026-12-08');
 
 const escribir = async (digitos: string) => {
   for (const d of digitos) await fireEvent.press(screen.getByRole('button', { name: d }));
@@ -22,6 +25,8 @@ describe('FormularioTransferencia', () => {
     await render(
       <FormularioTransferencia
         cuentas={cuentas}
+        hoy={hoy}
+        fechaMinima={crearFecha('2026-11-30')}
         onTransferir={onTransferir}
         onCerrar={jest.fn()}
       />,
@@ -34,12 +39,37 @@ describe('FormularioTransferencia', () => {
       monto: 2000,
       cuentaOrigenId: 'q',
       cuentaDestinoId: 'n',
+      fecha: '2026-12-08',
     });
+  });
+
+  test('deja elegir otra fecha de la quincena abierta', async () => {
+    const onTransferir = jest.fn();
+    await render(
+      <FormularioTransferencia
+        cuentas={cuentas}
+        hoy={hoy}
+        fechaMinima={crearFecha('2026-11-30')}
+        onTransferir={onTransferir}
+        onCerrar={jest.fn()}
+      />,
+    );
+    await escribir('5');
+    await fireEvent.press(screen.getByRole('button', { name: 'Hoy · cambiar' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Ayer' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Pasar a Nequi' }));
+    expect(onTransferir).toHaveBeenCalledWith(expect.objectContaining({ fecha: '2026-12-07' }));
   });
 
   test('no deja pasar más de lo disponible desde la quincena', async () => {
     await render(
-      <FormularioTransferencia cuentas={cuentas} onTransferir={jest.fn()} onCerrar={jest.fn()} />,
+      <FormularioTransferencia
+        cuentas={cuentas}
+        hoy={hoy}
+        fechaMinima={hoy}
+        onTransferir={jest.fn()}
+        onCerrar={jest.fn()}
+      />,
     );
     await escribir('600');
     await fireEvent.press(screen.getByRole('button', { name: '000' }));
@@ -52,6 +82,8 @@ describe('FormularioTransferencia', () => {
     await render(
       <FormularioTransferencia
         cuentas={cuentas}
+        hoy={hoy}
+        fechaMinima={crearFecha('2026-11-30')}
         onTransferir={onTransferir}
         onCerrar={jest.fn()}
       />,
@@ -63,6 +95,7 @@ describe('FormularioTransferencia', () => {
       monto: 500000,
       cuentaOrigenId: 'q',
       cuentaDestinoId: 'a',
+      fecha: '2026-12-08',
     });
   });
 
@@ -70,6 +103,8 @@ describe('FormularioTransferencia', () => {
     await render(
       <FormularioTransferencia
         cuentas={cuentas.slice(0, 1)}
+        hoy={hoy}
+        fechaMinima={hoy}
         onTransferir={jest.fn()}
         onCerrar={jest.fn()}
       />,

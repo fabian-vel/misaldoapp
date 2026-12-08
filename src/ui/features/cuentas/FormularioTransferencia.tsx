@@ -7,11 +7,13 @@ import type { CuentaConSaldo } from '@/application/use-cases/consultas';
 import type { EntradaTransferencia } from '@/application/use-cases/movimientos';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
 import { crearDinero, formatearDinero } from '@/domain/value-objects/dinero';
+import type { Fecha } from '@/domain/value-objects/fecha';
 import { Amount } from '@/ui/components/Amount';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { Chip } from '@/ui/components/Chip';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { Keypad } from '@/ui/components/Keypad';
+import { SelectorFecha } from '@/ui/components/SelectorFecha';
 import { colores } from '@/ui/theme/tokens';
 
 function FilaCuentas(props: {
@@ -39,15 +41,25 @@ function FilaCuentas(props: {
 
 type Props = {
   cuentas: readonly CuentaConSaldo[];
+  hoy: Fecha;
+  /** Inicio de la quincena abierta: no se pasa plata a una quincena cerrada. */
+  fechaMinima: Fecha;
   onTransferir: (entrada: EntradaTransferencia) => void;
   onCerrar: () => void;
 };
 
-export function FormularioTransferencia({ cuentas, onTransferir, onCerrar }: Props) {
+export function FormularioTransferencia({
+  cuentas,
+  hoy,
+  fechaMinima,
+  onTransferir,
+  onCerrar,
+}: Props) {
   const { top, bottom } = useSafeAreaInsets();
   const [origenId, setOrigenId] = useState(cuentas[0]?.id ?? '');
   const [destinoId, setDestinoId] = useState(cuentas[1]?.id ?? '');
   const [digitos, setDigitos] = useState('');
+  const [fecha, setFecha] = useState<Fecha>(hoy);
   const [error, setError] = useState<string | null>(null);
 
   const origen = cuentas.find((c) => c.id === origenId);
@@ -65,7 +77,7 @@ export function FormularioTransferencia({ cuentas, onTransferir, onCerrar }: Pro
   const transferir = () => {
     if (!origen || !destino) return;
     try {
-      onTransferir({ monto, cuentaOrigenId: origen.id, cuentaDestinoId: destino.id });
+      onTransferir({ monto, cuentaOrigenId: origen.id, cuentaDestinoId: destino.id, fecha });
     } catch (e) {
       if (!(e instanceof ErrorDominio)) console.error(e);
       setError(e instanceof ErrorDominio ? e.message : 'No se pudo transferir. Intenta de nuevo.');
@@ -127,6 +139,7 @@ export function FormularioTransferencia({ cuentas, onTransferir, onCerrar }: Pro
                 />
               ) : null}
             </View>
+            <SelectorFecha hoy={hoy} fechaMinima={fechaMinima} valor={fecha} onChange={setFecha} />
             <FilaCuentas
               titulo="Desde"
               cuentas={cuentas}
