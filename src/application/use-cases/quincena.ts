@@ -25,6 +25,7 @@ import {
 } from '../../domain/value-objects/fecha';
 import {
   abrirPeriodo,
+  DIAS_ADELANTO_PAGO,
   periodoProgramado,
   siguientePagoProgramado,
   type Periodo,
@@ -98,6 +99,12 @@ export type PreparacionConfirmacion = {
   /** Vacía si todavía no se puede confirmar (faltan más de un día). */
   readonly fechasPosibles: readonly Fecha[];
 };
+
+/** Del primer día en que puede llegar el sueldo hasta el programado, en orden. */
+const diasDePago = (pagoProgramado: Fecha): Fecha[] =>
+  Array.from({ length: DIAS_ADELANTO_PAGO + 1 }, (_, i) =>
+    sumarDias(pagoProgramado, i - DIAS_ADELANTO_PAGO),
+  );
 
 const reglasSueldo = (r: Repositorios): ReglaRecurrencia[] =>
   r.reglas.listarActivas().filter((regla) => regla.esSueldo);
@@ -253,9 +260,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         if (reglasSueldo(r).length === 0 || ultimaConfirmada(r)) return null;
         const hoy = reloj.hoy();
         const { pagoProgramado } = periodoProgramado(hoy);
-        const fechasPosibles = [sumarDias(pagoProgramado, -1), pagoProgramado].filter(
-          (fecha) => fecha <= hoy,
-        );
+        const fechasPosibles = diasDePago(pagoProgramado).filter((fecha) => fecha <= hoy);
         return { pagoProgramado, fechasPosibles };
       }),
 
@@ -322,7 +327,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         const ids = reglasSueldo(r).map((regla) => regla.id);
         const ocurrencia = r.ocurrencias.listarPendientes().find((o) => ids.includes(o.reglaId));
         if (!ocurrencia) return null;
-        const candidatas = [sumarDias(ocurrencia.fecha, -1), ocurrencia.fecha, hoy];
+        const candidatas = [...diasDePago(ocurrencia.fecha), hoy];
         const fechasPosibles = [...new Set(candidatas)].sort().filter((fecha) => {
           if (fecha > hoy) return false;
           try {

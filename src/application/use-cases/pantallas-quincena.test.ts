@@ -31,19 +31,30 @@ const confirmar = (programada: string, real: string, monto = 3000000) => {
 };
 
 describe('prepararConfirmacion', () => {
-  test('ofrece el día anterior y el programado', () => {
+  test('ofrece los 3 días anteriores y el programado', () => {
     entorno.irA('2026-11-15');
     expect(quincena.prepararConfirmacion()).toMatchObject({
       ocurrencia: { fecha: '2026-11-15', monto: 3000000 },
-      fechasPosibles: ['2026-11-14', '2026-11-15'],
+      fechasPosibles: ['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15'],
     });
   });
 
-  test('un día antes solo permite esa fecha', () => {
-    expect(quincena.prepararConfirmacion()?.fechasPosibles).toEqual(['2026-11-14']);
+  test('antes del pago solo ofrece los días adelantados hasta hoy', () => {
+    expect(quincena.prepararConfirmacion()?.fechasPosibles).toEqual([
+      '2026-11-12',
+      '2026-11-13',
+      '2026-11-14',
+    ]);
+    entorno.irA('2026-11-12');
+    expect(quincena.prepararConfirmacion()?.fechasPosibles).toEqual(['2026-11-12']);
   });
 
-  test('si falta más de un día todavía no se puede confirmar', () => {
+  test('si faltan más de 3 días todavía no se puede confirmar', () => {
+    entorno.irA('2026-11-11');
+    expect(quincena.prepararConfirmacion()?.fechasPosibles).toEqual([]);
+  });
+
+  test('a 5 días tampoco', () => {
     entorno.irA('2026-11-10');
     expect(quincena.prepararConfirmacion()?.fechasPosibles).toEqual([]);
   });
@@ -51,6 +62,8 @@ describe('prepararConfirmacion', () => {
   test('si el pago se retrasó también ofrece hoy', () => {
     entorno.irA('2026-11-18');
     expect(quincena.prepararConfirmacion()?.fechasPosibles).toEqual([
+      '2026-11-12',
+      '2026-11-13',
       '2026-11-14',
       '2026-11-15',
       '2026-11-18',

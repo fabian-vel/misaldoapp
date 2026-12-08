@@ -35,8 +35,11 @@ export function periodoProgramado(fecha: Fecha): Periodo {
   return { inicio: pagoProgramado, fin: sumarDias(proximoPago, -1), pagoProgramado, proximoPago };
 }
 
+/** Hasta cuántos días antes de lo programado puede llegar (y confirmarse) el sueldo. */
+export const DIAS_ADELANTO_PAGO = 3;
+
 /**
- * Abre la quincena en la fecha real del pago: desde un día antes de lo programado
+ * Abre la quincena en la fecha real del pago: desde DIAS_ADELANTO_PAGO días antes de lo programado
  * hasta dos días antes del próximo pago, para que dos quincenas nunca empiecen el mismo día.
  */
 export function abrirPeriodo(pagoProgramado: Fecha, fechaReal: Fecha): Periodo {
@@ -44,7 +47,10 @@ export function abrirPeriodo(pagoProgramado: Fecha, fechaReal: Fecha): Periodo {
     throw new ErrorDominio('PERIODO_INVALIDO', `${pagoProgramado} no es una fecha de pago`);
   }
   const proximoPago = siguientePagoProgramado(pagoProgramado);
-  if (fechaReal < sumarDias(pagoProgramado, -1) || fechaReal > sumarDias(proximoPago, -2)) {
+  if (
+    fechaReal < sumarDias(pagoProgramado, -DIAS_ADELANTO_PAGO) ||
+    fechaReal > sumarDias(proximoPago, -2)
+  ) {
     throw new ErrorDominio(
       'PERIODO_INVALIDO',
       `El pago del ${pagoProgramado} no puede registrarse el ${fechaReal}`,

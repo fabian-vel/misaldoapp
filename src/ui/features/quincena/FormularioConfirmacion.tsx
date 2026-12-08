@@ -13,6 +13,7 @@ import { ErrorDominio } from '@/domain/errors/error-dominio';
 import type { CorteQuincena } from '@/domain/services/resumen-quincena';
 import { crearDinero, formatearDinero, type Dinero } from '@/domain/value-objects/dinero';
 import { sumarDias, type Fecha } from '@/domain/value-objects/fecha';
+import { DIAS_ADELANTO_PAGO } from '@/domain/value-objects/periodo';
 import { Amount } from '@/ui/components/Amount';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { CampoMonto } from '@/ui/components/CampoMonto';
@@ -179,7 +180,8 @@ export function FormularioConfirmacion({
 
       {!fecha ? (
         <Text className="mt-6 font-body text-[15px] text-text-muted">
-          Podrás confirmarla desde el {formatearFechaCorta(sumarDias(ocurrencia.fecha, -1))}.
+          Podrás confirmarla desde el{' '}
+          {formatearFechaCorta(sumarDias(ocurrencia.fecha, -DIAS_ADELANTO_PAGO))}.
         </Text>
       ) : (
         <>

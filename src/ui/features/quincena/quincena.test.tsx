@@ -175,7 +175,7 @@ describe('FormularioConfirmacion', () => {
         onCerrar={jest.fn()}
       />,
     );
-    expect(screen.getByText('Podrás confirmarla desde el 29 nov.')).toBeTruthy();
+    expect(screen.getByText('Podrás confirmarla desde el 27 nov.')).toBeTruthy();
   });
 });
 

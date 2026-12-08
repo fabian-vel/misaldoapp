@@ -90,7 +90,7 @@ export type DatosInicio = {
   readonly nombre: string | null;
   /** Cupo libre sumado de las tarjetas con cupo; aparte del disponible, porque es plata prestada. */
   readonly cupoTarjetas: Dinero | null;
-  /** Presente desde un día antes del pago, mientras no se confirme. */
+  /** Presente desde DIAS_ADELANTO_PAGO días antes del pago, mientras no se confirme. */
   readonly sueldoPorConfirmar: { fecha: Fecha; monto: Dinero } | null;
   /** Pago con el que se puede empezar la quincena en curso; null si ya se empezó. */
   readonly inicioPendiente: Fecha | null;

@@ -250,7 +250,7 @@ describe('confirmarSueldo', () => {
   });
 
   test.each([
-    ['dos días antes', '2026-11-13', '2026-11-13'],
+    ['cuatro días antes', '2026-11-11', '2026-11-11'],
     ['fecha futura', '2026-11-14', '2026-11-15'],
   ])('rechaza %s', (_, hoy, fechaReal) => {
     entorno.irA(hoy);
@@ -594,7 +594,7 @@ describe('empezar con la quincena en curso', () => {
   test('ofrece el último pago antes de hoy y sus fechas posibles', () => {
     expect(quincena.prepararInicio()).toEqual({
       pagoProgramado: '2026-11-30',
-      fechasPosibles: ['2026-11-29', '2026-11-30'],
+      fechasPosibles: ['2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'],
     });
   });
 
@@ -627,7 +627,7 @@ describe('empezar con la quincena en curso', () => {
 
   test.each([
     ['saldo en cero', { fechaReal: '2026-11-30', saldoHoy: 0 }, 'MONTO_INVALIDO'],
-    ['fecha fuera del pago', { fechaReal: '2026-11-27', saldoHoy: 1000 }, 'PERIODO_INVALIDO'],
+    ['fecha fuera del pago', { fechaReal: '2026-11-26', saldoHoy: 1000 }, 'PERIODO_INVALIDO'],
   ])('rechaza %s', (_caso, entrada, codigo) => {
     expect(codigoDe(() => quincena.iniciarQuincenaEnCurso(entrada))).toBe(codigo);
     expect(quincena.prepararInicio()).not.toBeNull();

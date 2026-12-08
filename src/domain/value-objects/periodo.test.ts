@@ -91,6 +91,9 @@ describe('abrirPeriodo', () => {
     ['2027-01-15', '2027-01-14'],
     ['2026-02-28', '2026-02-27'],
     ['2028-02-29', '2028-02-28'],
+    ['2026-11-15', '2026-11-12'],
+    ['2026-12-31', '2026-12-28'],
+    ['2026-03-31', '2026-03-28'],
   ])('el pago del %s puede llegar adelantado el %s', (programado, real) => {
     expect(abrirPeriodo(f(programado), f(real)).inicio).toBe(real);
   });
@@ -102,7 +105,7 @@ describe('abrirPeriodo', () => {
   });
 
   test.each([
-    ['2026-11-15', '2026-11-13'],
+    ['2026-11-15', '2026-11-11'],
     ['2026-11-15', '2026-11-29'],
     ['2026-11-15', '2026-11-30'],
     ['2026-11-30', '2026-12-14'],
@@ -149,7 +152,7 @@ describe('cerrarPeriodo', () => {
   });
 
   test('rechaza un pago siguiente demasiado temprano', () => {
-    expect(codigoDe(() => cerrarPeriodo(actual, f('2026-11-28')))).toBe('PERIODO_INVALIDO');
+    expect(codigoDe(() => cerrarPeriodo(actual, f('2026-11-26')))).toBe('PERIODO_INVALIDO');
   });
 
   test('una quincena abierta con retraso máximo no queda vacía', () => {

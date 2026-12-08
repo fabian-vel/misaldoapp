@@ -61,8 +61,8 @@ export function FormularioSueldo({ configuracion, onGuardar }: Props) {
       showsVerticalScrollIndicator={false}
     >
       <Text className="font-body text-[13px] text-text-muted">
-        Te pagan el 15 y el último día de cada mes. Si llega un día antes, lo confirmas con la fecha
-        real.
+        Te pagan el 15 y el último día de cada mes. Si llega hasta 3 días antes, lo confirmas con la
+        fecha real.
       </Text>
       <CampoMonto etiqueta="Quincena del 15" digitos={quincena} onChange={setQuincena} />
       <CampoMonto etiqueta="Quincena de fin de mes" digitos={finDeMes} onChange={setFinDeMes} />
