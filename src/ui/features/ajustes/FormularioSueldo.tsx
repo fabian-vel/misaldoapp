@@ -42,7 +42,10 @@ export function FormularioSueldo({ configuracion, onGuardar }: Props) {
         montoFinDeMes: Number(finDeMes),
         medioPago: medio,
       });
-      setMensaje('Listo. Tus próximas quincenas quedaron programadas.');
+      // Decisión del usuario: tras guardar, el formulario queda limpio; el vigente se ve abajo.
+      setQuincena('');
+      setFinDeMes('');
+      setMensaje('Guardado. Tus próximas quincenas quedaron programadas.');
     } catch (error) {
       if (!(error instanceof ErrorDominio)) console.error(error);
       setMensaje(

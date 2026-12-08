@@ -27,7 +27,10 @@ test('solo guarda con ambos montos y el medio elegido', async () => {
     montoFinDeMes: 3200000,
     medioPago: 'DEBITO',
   });
-  expect(screen.getByText('Listo. Tus próximas quincenas quedaron programadas.')).toBeTruthy();
+  expect(screen.getByText('Guardado. Tus próximas quincenas quedaron programadas.')).toBeTruthy();
+  expect(screen.queryByDisplayValue('$ 3.000.000')).toBeNull();
+  expect(screen.queryByDisplayValue('$ 3.200.000')).toBeNull();
+  expect(guardar).toBeDisabled();
 });
 
 test('ignora letras y ceros iniciales', async () => {
