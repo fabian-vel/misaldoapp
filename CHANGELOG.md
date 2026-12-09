@@ -1,5 +1,16 @@
 # Cambios
 
+## 1.1.0 — 2026-12-09
+
+La plata en efectivo ahora es parte de la quincena. Al instalar, usa "Borrar todos los datos" y empieza de cero: los datos de la 1.0.0 no se migran.
+
+- Sueldo: "¿Dónde te llega?" (cuenta bancaria, billetera digital o efectivo) y nombre de la cuenta del sueldo en el mismo formulario. Sale Consignación.
+- La quincena se puede confirmar hasta 3 días antes del pago.
+- Registro: filas visibles para elegir de qué cuenta sale (o a cuál entra) la plata y cómo se pagó; en efectivo no pregunta el medio.
+- Cuentas de la quincena: el Efectivo y las cuentas marcadas como "plata de la quincena" suman al disponible, al corte y al sobrante. Un retiro entre ellas no cambia el disponible.
+- "¿Cuánto tienes hoy?" en cada cuenta, y al empezar la quincena se pregunta también el efectivo.
+- Botón "Retirar o mover plata" en Inicio.
+
 ## 1.0.0 — 2026-12-08
 
 Primera versión para uso real.
