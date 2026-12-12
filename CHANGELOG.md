@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.2.0 — 2026-12-12
+
+Se instala encima de la 1.1.0 sin borrar datos.
+
+- Pantalla Movimientos ("Ver todos" en Inicio): todos los movimientos por día, con la hora de registro y la nota, filtros por periodo, tipo y cuenta, y el total del tipo elegido. Tocar uno lo elimina.
+- Cuadrar con lo real: en Cuentas, "¿Cuánto tienes de verdad hoy?" registra la diferencia como gasto o ingreso "Descuadre" de hoy, también en la cuenta del sueldo.
+- Al marcar un pago programado se pregunta "¿Cuánto pagaste?"; el valor real cambia solo ese pago.
+
 ## 1.1.0 — 2026-12-09
 
 La plata en efectivo ahora es parte de la quincena. Al instalar, usa "Borrar todos los datos" y empieza de cero: los datos de la 1.0.0 no se migran.
