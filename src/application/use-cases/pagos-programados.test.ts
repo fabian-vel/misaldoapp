@@ -81,6 +81,24 @@ test('marcar la cuota de una deuda baja la deuda y la quincena', () => {
   expect(disponible()).toBe(0);
 });
 
+test('se paga por el valor real (o tarde) sin cambiar los pagos siguientes', () => {
+  const regla = netflix();
+  const ocurrencia = pendienteDe(regla.id);
+  p.entorno.irA('2026-11-28');
+  const gasto = pagos.marcarOcurrenciaPagada(ocurrencia.id, 45200);
+  expect(gasto).toMatchObject({ monto: 45200, fecha: '2026-11-28' });
+  expect(disponible()).toBe(-45200);
+  expect(p.entorno.repos.ocurrencias.obtener(ocurrencia.id)?.monto).toBe(45200);
+  const siguientes = p.entorno.repos.ocurrencias
+    .listarPendientes()
+    .filter((o) => o.reglaId === regla.id);
+  expect(siguientes.length).toBeGreaterThan(0);
+  expect(siguientes.every((o) => o.monto === 38900)).toBe(true);
+  expect(codigoDe(() => pagos.marcarOcurrenciaPagada(pendienteDe(regla.id).id, 0))).toBe(
+    'MONTO_INVALIDO',
+  );
+});
+
 test('desactivarlo quita las pendientes pero conserva lo pagado', () => {
   const regla = netflix();
   pagos.marcarOcurrenciaPagada(pendienteDe(regla.id).id);

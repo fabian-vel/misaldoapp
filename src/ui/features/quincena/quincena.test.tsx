@@ -230,7 +230,10 @@ describe('VistaQuincena', () => {
       />,
     );
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Marcar Netflix como pagado' }));
-    expect(onMarcar).toHaveBeenCalledWith('p1');
+    expect(onMarcar).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText('¿Cuánto pagaste de Netflix?'), '41900');
+    await fireEvent.press(screen.getByRole('button', { name: 'Marcar pagado' }));
+    expect(onMarcar).toHaveBeenCalledWith('p1', 41900);
     expect(screen.queryByRole('checkbox', { name: /Sueldo/ })).toBeNull();
     expect(screen.getByText('$ 1.286.600')).toBeTruthy();
     expect(screen.getByText('− $ 553.900')).toBeTruthy();

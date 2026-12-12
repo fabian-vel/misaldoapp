@@ -1,4 +1,5 @@
 import { Check, Repeat } from 'lucide-react-native';
+import { Fragment, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { DatosQuincena } from '@/application/use-cases/consultas';
@@ -7,6 +8,7 @@ import { crearDinero, type Dinero } from '@/domain/value-objects/dinero';
 import type { Periodo } from '@/domain/value-objects/periodo';
 import { Amount } from '@/ui/components/Amount';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
+import { CampoMonto } from '@/ui/components/CampoMonto';
 import { Card } from '@/ui/components/Card';
 import { Chip } from '@/ui/components/Chip';
 import { EmptyState } from '@/ui/components/EmptyState';
@@ -60,7 +62,8 @@ type Props = {
   onPasarSobrante: () => void;
   onConfirmar: () => void;
   onDeshacer: () => void;
-  onMarcar: (ocurrenciaId: string) => void;
+  /** `monto`: lo que se pagó de verdad (los servicios cambian cada mes). */
+  onMarcar: (ocurrenciaId: string, monto: number) => void;
   onDesmarcar: (ocurrenciaId: string) => void;
 };
 
@@ -76,6 +79,7 @@ export function VistaQuincena({
   onDesmarcar,
 }: Props) {
   const { resumen, hoy } = datos;
+  const [pagando, setPagando] = useState<{ id: string; digitos: string } | null>(null);
   const viendoCorte = seleccion !== null && corte !== null;
 
   return (
@@ -141,57 +145,88 @@ export function VistaQuincena({
               />
             ) : (
               datos.calendario.map((pago) => (
-                <ListRow
-                  key={pago.id}
-                  titulo={pago.esSueldo ? 'Sueldo' : pago.nombre}
-                  subtitulo={
-                    pago.pagada
-                      ? `Pagado · ${formatearFechaRelativa(pago.fecha, hoy)}`
-                      : `${formatearFechaRelativa(pago.fecha, hoy)}${
-                          pago.esSueldo && datos.sueldoConfirmable ? ' · toca para confirmar' : ''
-                        }`
-                  }
-                  Icono={pago.esSueldo ? Repeat : iconoPorNombre('')}
-                  onPress={pago.esSueldo && datos.sueldoConfirmable ? onConfirmar : undefined}
-                  derecha={
-                    <View className="flex-row items-center gap-1">
-                      <Amount
-                        valor={pago.monto}
-                        signo={pago.esSueldo ? 'ingreso' : 'gasto'}
-                        className={
-                          pago.esSueldo
-                            ? 'text-accent'
-                            : pago.pagada
-                              ? 'text-text-dim'
-                              : 'text-text'
-                        }
-                      />
-                      {pago.esSueldo ? null : (
-                        <Pressable
-                          accessibilityRole="checkbox"
-                          accessibilityLabel={
-                            pago.pagada
-                              ? `Desmarcar ${pago.nombre}`
-                              : `Marcar ${pago.nombre} como pagado`
+                <Fragment key={pago.id}>
+                  <ListRow
+                    titulo={pago.esSueldo ? 'Sueldo' : pago.nombre}
+                    subtitulo={
+                      pago.pagada
+                        ? `Pagado · ${formatearFechaRelativa(pago.fecha, hoy)}`
+                        : `${formatearFechaRelativa(pago.fecha, hoy)}${
+                            pago.esSueldo && datos.sueldoConfirmable ? ' · toca para confirmar' : ''
+                          }`
+                    }
+                    Icono={pago.esSueldo ? Repeat : iconoPorNombre('')}
+                    onPress={pago.esSueldo && datos.sueldoConfirmable ? onConfirmar : undefined}
+                    derecha={
+                      <View className="flex-row items-center gap-1">
+                        <Amount
+                          valor={pago.monto}
+                          signo={pago.esSueldo ? 'ingreso' : 'gasto'}
+                          className={
+                            pago.esSueldo
+                              ? 'text-accent'
+                              : pago.pagada
+                                ? 'text-text-dim'
+                                : 'text-text'
                           }
-                          accessibilityState={{ checked: pago.pagada }}
-                          onPress={() => (pago.pagada ? onDesmarcar(pago.id) : onMarcar(pago.id))}
-                          className="h-11 w-11 items-center justify-center"
-                        >
-                          <View
-                            className={`h-[30px] w-[30px] items-center justify-center rounded-full ${
-                              pago.pagada ? 'bg-accent' : 'border-[1.5px] border-border'
-                            }`}
+                        />
+                        {pago.esSueldo ? null : (
+                          <Pressable
+                            accessibilityRole="checkbox"
+                            accessibilityLabel={
+                              pago.pagada
+                                ? `Desmarcar ${pago.nombre}`
+                                : `Marcar ${pago.nombre} como pagado`
+                            }
+                            accessibilityState={{ checked: pago.pagada }}
+                            onPress={() =>
+                              pago.pagada
+                                ? onDesmarcar(pago.id)
+                                : setPagando({ id: pago.id, digitos: String(pago.monto) })
+                            }
+                            className="h-11 w-11 items-center justify-center"
                           >
-                            {pago.pagada ? (
-                              <Check size={16} strokeWidth={3} color={colores['on-accent']} />
-                            ) : null}
-                          </View>
-                        </Pressable>
-                      )}
-                    </View>
-                  }
-                />
+                            <View
+                              className={`h-[30px] w-[30px] items-center justify-center rounded-full ${
+                                pago.pagada ? 'bg-accent' : 'border-[1.5px] border-border'
+                              }`}
+                            >
+                              {pago.pagada ? (
+                                <Check size={16} strokeWidth={3} color={colores['on-accent']} />
+                              ) : null}
+                            </View>
+                          </Pressable>
+                        )}
+                      </View>
+                    }
+                  />
+                  {pagando?.id === pago.id ? (
+                    <Card className="gap-3">
+                      <CampoMonto
+                        etiqueta={`¿Cuánto pagaste de ${pago.nombre}?`}
+                        digitos={pagando.digitos}
+                        onChange={(digitos) => setPagando({ id: pago.id, digitos })}
+                      />
+                      <BotonPrincipal
+                        etiqueta="Marcar pagado"
+                        deshabilitado={!pagando.digitos}
+                        onPress={() => {
+                          onMarcar(pago.id, Number(pagando.digitos));
+                          setPagando(null);
+                        }}
+                      />
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => setPagando(null)}
+                        className="items-center py-2"
+                      >
+                        <Text className="font-body-medium text-[14px] text-text-muted">
+                          Cancelar
+                        </Text>
+                      </Pressable>
+                    </Card>
+                  ) : null}
+                </Fragment>
               ))
             )}
           </View>

@@ -114,16 +114,20 @@ export function crearCasosPagosProgramados(dependencias: Dependencias) {
           .forEach((o) => r.ocurrencias.eliminar(o.id));
       }),
 
-    /** Registra el pago hoy; si es la cuota de una deuda, también baja la deuda. */
-    marcarOcurrenciaPagada: (ocurrenciaId: string): Movimiento => {
+    /**
+     * Registra el pago hoy por `monto` (por defecto, el esperado); el valor real cambia solo
+     * este pago, no la regla. Si es la cuota de una deuda, también baja la deuda.
+     */
+    marcarOcurrenciaPagada: (ocurrenciaId: string, monto?: number): Movimiento => {
       const { ocurrencia, regla } = unidad.ejecutar((r) => ocurrenciaDe(r, ocurrenciaId));
       if (ocurrencia.estado !== 'PENDIENTE') {
         throw new ErrorDominio('OCURRENCIA_INVALIDA', 'Este pago ya no está pendiente');
       }
+      const pagado = crearMonto(monto ?? ocurrencia.monto);
       if (regla.deudaId) {
         return deudas.registrarPagoDeuda({
           deudaId: regla.deudaId,
-          monto: ocurrencia.monto,
+          monto: pagado,
           cuentaId: regla.cuentaId ?? undefined,
           ocurrenciaId,
         });
@@ -135,7 +139,7 @@ export function crearCasosPagosProgramados(dependencias: Dependencias) {
         const movimiento: Movimiento = {
           id: generarId(),
           tipo: 'GASTO',
-          monto: ocurrencia.monto,
+          monto: pagado,
           fecha: reloj.hoy(),
           cuentaId,
           cuentaDestinoId: null,
@@ -148,7 +152,12 @@ export function crearCasosPagosProgramados(dependencias: Dependencias) {
           actualizadoEn: ahora,
         };
         r.movimientos.guardar(movimiento);
-        r.ocurrencias.guardar({ ...ocurrencia, estado: 'PAGADA', movimientoId: movimiento.id });
+        r.ocurrencias.guardar({
+          ...ocurrencia,
+          monto: pagado,
+          estado: 'PAGADA',
+          movimientoId: movimiento.id,
+        });
         return movimiento;
       });
     },

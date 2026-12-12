@@ -69,9 +69,9 @@ export default function QuincenaScreen() {
         onPasarSobrante={() => router.push('/transferir')}
         onConfirmar={() => router.push('/confirmar-sueldo')}
         onDeshacer={deshacer}
-        onMarcar={(id) =>
+        onMarcar={(id, monto) =>
           ejecutar(() => {
-            casos().pagosProgramados.marcarOcurrenciaPagada(id);
+            casos().pagosProgramados.marcarOcurrenciaPagada(id, monto);
             vibrarAlGuardar();
           })
         }
