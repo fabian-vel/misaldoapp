@@ -51,3 +51,18 @@ export function formatearMes(fecha: Fecha): string {
   const { anio, mes } = descomponerFecha(fecha);
   return `${MESES_LARGOS[mes - 1]} ${anio}`;
 }
+
+/** `18:00` → `6:00 p. m.` */
+export function formatearHora(hora: string): string {
+  const [h, m] = hora.split(':').map(Number);
+  if (h === 12 && m === 0) return '12:00 m.';
+  const sufijo = h < 12 ? 'a. m.' : 'p. m.';
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${sufijo}`;
+}
+
+/** Timestamp UTC → hora en Colombia, ej. `6:52 p. m.` */
+export function formatearHoraRegistro(iso: string): string {
+  // shortcut: Colombia no tiene horario de verano (UTC−5 fijo); usar la zona del Reloj si hay multimoneda/i18n.
+  const local = new Date(Date.parse(iso) - 5 * 3600_000).toISOString();
+  return formatearHora(local.slice(11, 16));
+}

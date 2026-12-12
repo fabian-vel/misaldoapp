@@ -4,7 +4,8 @@ import {
   type TipoCategoria,
 } from '../../domain/entities/categoria';
 import { esDeLaQuincena, type TipoCuenta } from '../../domain/entities/cuenta';
-import type { TipoMovimiento } from '../../domain/entities/movimiento';
+import type { Movimiento, TipoMovimiento } from '../../domain/entities/movimiento';
+import type { RegistroCorte } from '../../domain/entities/registro-corte';
 import type { Repositorios } from '../../domain/ports/repositorios';
 import { saldoDeuda } from '../../domain/services/deudas';
 import { gastosPorCategoria } from '../../domain/services/gastos-por-categoria';
@@ -70,6 +71,95 @@ export type DatosGastos = {
   readonly anterior: Fecha;
   readonly siguiente: Fecha | null;
 };
+
+/** Un movimiento de la lista completa, con lo necesario para filtrarlo. */
+export type MovimientoListado = MovimientoReciente & {
+  readonly nota: string | null;
+  /** Timestamp ISO UTC del registro, para ver la hora. */
+  readonly creadoEn: string;
+  /** Cuentas que toca: origen y, en una transferencia, destino. */
+  readonly cuentaIds: readonly string[];
+};
+
+export type RangoFechas = { readonly desde: Fecha; readonly hasta: Fecha };
+
+export type DatosMovimientos = {
+  readonly hoy: Fecha;
+  /** Del más nuevo al más viejo. */
+  readonly movimientos: readonly MovimientoListado[];
+  readonly cuentas: readonly { id: string; nombre: string }[];
+  readonly periodos: {
+    readonly quincena: RangoFechas;
+    /** La última quincena cerrada; null si aún no hay cortes. */
+    readonly anterior: RangoFechas | null;
+    readonly mes: RangoFechas;
+  };
+};
+
+export type PeriodoFiltro = 'QUINCENA' | 'ANTERIOR' | 'MES' | 'TODO';
+export type TipoFiltro =
+  'TODOS' | 'GASTO' | 'INGRESO' | 'DESCUENTO' | 'TRANSFERENCIA' | 'PAGO_DEUDA' | 'COMPRA_CREDITO';
+export type FiltroMovimientos = {
+  readonly periodo: PeriodoFiltro;
+  readonly tipo: TipoFiltro;
+  /** null = todas las cuentas. */
+  readonly cuentaId: string | null;
+};
+
+/** Aplica el filtro; el total solo tiene sentido con un tipo elegido. */
+export function filtrarMovimientos(
+  datos: DatosMovimientos,
+  filtro: FiltroMovimientos,
+): { movimientos: readonly MovimientoListado[]; total: Dinero | null } {
+  const rango =
+    filtro.periodo === 'QUINCENA'
+      ? datos.periodos.quincena
+      : filtro.periodo === 'MES'
+        ? datos.periodos.mes
+        : filtro.periodo === 'ANTERIOR'
+          ? datos.periodos.anterior
+          : null;
+  const movimientos = datos.movimientos.filter(
+    (m) =>
+      (filtro.periodo === 'TODO' ||
+        (rango !== null && m.fecha >= rango.desde && m.fecha <= rango.hasta)) &&
+      (filtro.tipo === 'TODOS' || m.tipo === filtro.tipo) &&
+      (filtro.cuentaId === null || m.cuentaIds.includes(filtro.cuentaId)),
+  );
+  const total =
+    filtro.tipo === 'TODOS' ? null : crearDinero(movimientos.reduce((t, m) => t + m.monto, 0));
+  return { movimientos, total };
+}
+
+/** Título, cuenta e ícono con que se muestra un movimiento. */
+function describirMovimiento(
+  r: Repositorios,
+  m: Movimiento,
+  nombres: ReadonlyMap<string, string>,
+): MovimientoReciente {
+  const categoria = m.categoriaId ? r.categorias.obtener(m.categoriaId) : null;
+  const deuda = m.deudaId ? r.deudas.obtener(m.deudaId)?.nombre : undefined;
+  const destino = m.cuentaDestinoId ? nombres.get(m.cuentaDestinoId) : undefined;
+  return {
+    id: m.id,
+    tipo: m.tipo,
+    titulo:
+      m.tipo === 'TRANSFERENCIA'
+        ? `A ${destino ?? 'otra cuenta'}`
+        : m.tipo === 'PAGO_DEUDA'
+          ? `Pago ${deuda ?? 'deuda'}`
+          : (categoria?.nombre ?? 'Movimiento'),
+    cuenta: (m.cuentaId && nombres.get(m.cuentaId)) || deuda || 'Tarjeta',
+    icono:
+      m.tipo === 'TRANSFERENCIA'
+        ? 'arrow-left-right'
+        : m.tipo === 'PAGO_DEUDA'
+          ? 'credit-card'
+          : (categoria?.icono ?? ''),
+    fecha: m.fecha,
+    monto: m.monto,
+  };
+}
 
 type PagoProgramado = { id: string; nombre: string; fecha: Fecha; monto: Dinero };
 
@@ -262,30 +352,9 @@ export function crearConsultas(dependencias: Dependencias) {
           .map(({ id, nombre, fecha, monto }) => ({ id, nombre, fecha, monto }));
 
         const nombres = new Map(r.cuentas.listar().map((c) => [c.id, c.nombre]));
-        const recientes = r.movimientos.listarRecientes(5).map((m): MovimientoReciente => {
-          const categoria = m.categoriaId ? r.categorias.obtener(m.categoriaId) : null;
-          const deuda = m.deudaId ? r.deudas.obtener(m.deudaId)?.nombre : undefined;
-          const destino = m.cuentaDestinoId ? nombres.get(m.cuentaDestinoId) : undefined;
-          return {
-            id: m.id,
-            tipo: m.tipo,
-            titulo:
-              m.tipo === 'TRANSFERENCIA'
-                ? `A ${destino ?? 'otra cuenta'}`
-                : m.tipo === 'PAGO_DEUDA'
-                  ? `Pago ${deuda ?? 'deuda'}`
-                  : (categoria?.nombre ?? 'Movimiento'),
-            cuenta: (m.cuentaId && nombres.get(m.cuentaId)) || deuda || 'Tarjeta',
-            icono:
-              m.tipo === 'TRANSFERENCIA'
-                ? 'arrow-left-right'
-                : m.tipo === 'PAGO_DEUDA'
-                  ? 'credit-card'
-                  : (categoria?.icono ?? ''),
-            fecha: m.fecha,
-            monto: m.monto,
-          };
-        });
+        const recientes = r.movimientos
+          .listarRecientes(5)
+          .map((m) => describirMovimiento(r, m, nombres));
 
         return {
           hoy,
@@ -302,6 +371,41 @@ export function crearConsultas(dependencias: Dependencias) {
           cuentas,
           proximosPagos,
           recientes,
+        };
+      });
+    },
+
+    /** Todos los movimientos, para revisarlos y filtrarlos. */
+    obtenerMovimientos: (): DatosMovimientos => {
+      const { periodo } = quincena.obtenerResumenQuincena();
+      return unidad.ejecutar((r) => {
+        const hoy = reloj.hoy();
+        const cuentas = r.cuentas.listar();
+        const nombres = new Map(cuentas.map((c) => [c.id, c.nombre]));
+        const movimientos = r.movimientos
+          .listar()
+          .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creadoEn.localeCompare(a.creadoEn))
+          .map((m): MovimientoListado => ({
+            ...describirMovimiento(r, m, nombres),
+            nota: m.nota,
+            creadoEn: m.creadoEn,
+            cuentaIds: [m.cuentaId, m.cuentaDestinoId].filter((id): id is string => !!id),
+          }));
+        const ultimo = r.cortes
+          .listar()
+          .reduce<RegistroCorte | null>(
+            (u, c) => (!u || c.fechaInicio > u.fechaInicio ? c : u),
+            null,
+          );
+        return {
+          hoy,
+          movimientos,
+          cuentas: cuentas.map((c) => ({ id: c.id, nombre: c.nombre })),
+          periodos: {
+            quincena: { desde: periodo.inicio, hasta: hoy > periodo.fin ? hoy : periodo.fin },
+            anterior: ultimo ? { desde: ultimo.fechaInicio, hasta: ultimo.fechaFin } : null,
+            mes: { desde: crearFecha(`${hoy.slice(0, 7)}-01`), hasta: ultimoDiaDelMes(hoy) },
+          },
         };
       });
     },

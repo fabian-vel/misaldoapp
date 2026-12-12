@@ -52,6 +52,7 @@ type Props = {
   onVerGastos: () => void;
   onEmpezarQuincena: () => void;
   /** Tocar un movimiento reciente: ver y eliminar. */
+  onVerMovimientos: () => void;
   onMovimiento: (movimiento: MovimientoReciente) => void;
   onGuardarNombre: (nombre: string) => void;
 };
@@ -63,6 +64,7 @@ export function ResumenInicio({
   onMoverPlata,
   onConfigurarSueldo,
   onVerGastos,
+  onVerMovimientos,
   onEmpezarQuincena,
   onMovimiento,
   onGuardarNombre,
@@ -208,9 +210,14 @@ export function ResumenInicio({
       <View className="gap-1.5">
         <View className="flex-row items-center justify-between">
           <Titulo>Movimientos recientes</Titulo>
-          <Pressable accessibilityRole="button" hitSlop={10} onPress={onVerGastos}>
-            <Text className="font-body text-[13px] text-text-muted">Por categoría</Text>
-          </Pressable>
+          <View className="flex-row gap-4">
+            <Pressable accessibilityRole="button" hitSlop={10} onPress={onVerGastos}>
+              <Text className="font-body text-[13px] text-text-muted">Por categoría</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" hitSlop={10} onPress={onVerMovimientos}>
+              <Text className="font-body-medium text-[13px] text-accent">Ver todos</Text>
+            </Pressable>
+          </View>
         </View>
         {datos.recientes.length === 0 ? (
           <EmptyState

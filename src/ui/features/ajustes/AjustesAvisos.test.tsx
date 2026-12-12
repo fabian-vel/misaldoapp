@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { AjustesAvisos, formatearHora } from './AjustesAvisos';
+import { formatearHora } from '@/ui/formato';
+
+import { AjustesAvisos } from './AjustesAvisos';
 
 test.each([
   ['06:00', '6:00 a. m.'],

@@ -4,17 +4,10 @@ import { Text, View } from 'react-native';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { Card } from '@/ui/components/Card';
 import { Chip } from '@/ui/components/Chip';
+import { formatearHora } from '@/ui/formato';
 import { colores } from '@/ui/theme/tokens';
 
 const HORAS = ['06:00', '08:00', '12:00', '18:00', '20:00'];
-
-/** `18:00` → `6:00 p. m.` */
-export function formatearHora(hora: string): string {
-  const [h, m] = hora.split(':').map(Number);
-  if (h === 12 && m === 0) return '12:00 m.';
-  const sufijo = h < 12 ? 'a. m.' : 'p. m.';
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${sufijo}`;
-}
 
 type Props = {
   hora: string;

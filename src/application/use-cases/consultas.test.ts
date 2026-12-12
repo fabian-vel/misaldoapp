@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { crearMonto } from '../../domain/value-objects/dinero';
 import { crearFecha } from '../../domain/value-objects/fecha';
-import { crearConsultas } from './consultas';
+import { crearConsultas, filtrarMovimientos } from './consultas';
 import { crearCasosCuentas } from './cuentas';
 import { crearEntorno } from './entorno-prueba';
 import { crearCasosMovimientos } from './movimientos';
@@ -166,5 +166,48 @@ describe('obtenerGastosDelMes', () => {
     const gastos = consultas.obtenerGastosDelMes(crearFecha('2026-10-31'));
     expect(gastos).toMatchObject({ desde: '2026-10-01', total: 0, siguiente: '2026-11-01' });
     expect(gastos.categorias).toEqual([]);
+  });
+});
+
+describe('obtenerMovimientos', () => {
+  test('lista todos, del más nuevo al más viejo, y filtra por tipo, cuenta y periodo', () => {
+    movimientos.registrarMovimiento({
+      tipo: 'GASTO',
+      monto: 30000,
+      categoriaId: 'cat-gasto-comida',
+      cuentaId: 'cuenta-efectivo',
+      fecha: '2026-11-20',
+    });
+    movimientos.registrarMovimiento({
+      tipo: 'INGRESO',
+      monto: 50000,
+      categoriaId: 'cat-ingreso-bono',
+      fecha: '2026-11-21',
+    });
+    movimientos.transferirEntreCuentas({
+      monto: 10000,
+      cuentaOrigenId: 'cuenta-quincena',
+      cuentaDestinoId: 'cuenta-efectivo',
+    });
+
+    const datos = consultas.obtenerMovimientos();
+    expect(datos.movimientos.map((m) => [m.fecha, m.titulo])).toEqual([
+      ['2026-11-22', 'A Efectivo'],
+      ['2026-11-21', 'Bono'],
+      ['2026-11-20', 'Comida'],
+    ]);
+    expect(datos.periodos.mes).toEqual({ desde: '2026-11-01', hasta: '2026-11-30' });
+    expect(datos.periodos.anterior).toBeNull();
+
+    const todos = { periodo: 'TODO', tipo: 'TODOS', cuentaId: null } as const;
+    expect(filtrarMovimientos(datos, todos)).toMatchObject({ total: null });
+    expect(filtrarMovimientos(datos, { ...todos, tipo: 'GASTO' }).total).toBe(30000);
+    expect(
+      filtrarMovimientos(datos, { ...todos, cuentaId: 'cuenta-efectivo' }).movimientos.map(
+        (m) => m.titulo,
+      ),
+    ).toEqual(['A Efectivo', 'Comida']);
+    expect(filtrarMovimientos(datos, { ...todos, periodo: 'MES' }).movimientos).toHaveLength(3);
+    expect(filtrarMovimientos(datos, { ...todos, periodo: 'ANTERIOR' }).movimientos).toEqual([]);
   });
 });
