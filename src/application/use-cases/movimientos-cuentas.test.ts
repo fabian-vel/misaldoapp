@@ -290,22 +290,34 @@ describe('cuentas', () => {
     ).toMatchObject({ nombre: 'Daviplata', saldoInicial: 2000 });
   });
 
-  test('el saldo de hoy ajusta el saldo inicial sin crear movimientos', () => {
+  test('cuadrar registra la diferencia como gasto o ingreso "Descuadre" sin tocar el saldo inicial', () => {
     ingresar(500000);
     movimientos.transferirEntreCuentas({
       monto: 100000,
       cuentaOrigenId: BOLSA,
       cuentaDestinoId: EFECTIVO,
     });
-    cuentas.editarCuenta(EFECTIVO, { saldoHoy: 60000 });
-    expect(saldo(EFECTIVO)).toBe(60000);
-    expect(entorno.repos.cuentas.obtener(EFECTIVO)?.saldoInicial).toBe(-40000);
-    expect(entorno.repos.movimientos.listar()).toHaveLength(2);
+    expect(movimientos.cuadrarCuenta(EFECTIVO, 70000)).toMatchObject({
+      tipo: 'GASTO',
+      monto: 30000,
+      categoriaId: 'cat-gasto-otro',
+      nota: 'Descuadre',
+      fecha: '2026-11-22',
+    });
+    expect(saldo(EFECTIVO)).toBe(70000);
+    expect(movimientos.cuadrarCuenta(BOLSA, 405000)).toMatchObject({
+      tipo: 'INGRESO',
+      monto: 5000,
+      categoriaId: 'cat-ingreso-otro',
+    });
+    expect(saldo(BOLSA)).toBe(405000);
+    expect(entorno.repos.cuentas.obtener(EFECTIVO)?.saldoInicial).toBe(0);
   });
 
-  test('la bolsa no acepta saldo de hoy y ninguna cuenta acepta uno negativo', () => {
-    expect(codigoDe(() => cuentas.editarCuenta(BOLSA, { saldoHoy: 1000 }))).toBe('CUENTA_INVALIDA');
-    expect(codigoDe(() => cuentas.editarCuenta(EFECTIVO, { saldoHoy: -1 }))).toBe('MONTO_INVALIDO');
+  test('cuadrar sin diferencia no registra nada y no acepta saldos negativos', () => {
+    expect(movimientos.cuadrarCuenta(EFECTIVO, 0)).toBeNull();
+    expect(entorno.repos.movimientos.listar()).toHaveLength(0);
+    expect(codigoDe(() => movimientos.cuadrarCuenta(EFECTIVO, -1))).toBe('MONTO_INVALIDO');
   });
 
   test('no archiva la bolsa ni una cuenta con saldo', () => {

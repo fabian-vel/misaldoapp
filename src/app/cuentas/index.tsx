@@ -17,7 +17,8 @@ export default function CuentasScreen() {
   };
 
   const editar = (id: string, cambios: CambiosCuenta) => {
-    casos().cuentas.editarCuenta(id, cambios);
+    casos().cuentas.editarCuenta(id, { nombre: cambios.nombre });
+    if (cambios.saldoReal !== undefined) casos().movimientos.cuadrarCuenta(id, cambios.saldoReal);
     recargar();
   };
 

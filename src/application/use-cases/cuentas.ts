@@ -62,24 +62,16 @@ export function crearCasosCuentas({ unidad, reloj, generarId }: Dependencias) {
         return cuenta;
       }),
 
-    /** `saldoHoy` deja la cuenta con ese saldo hoy, sin crear movimientos. */
-    editarCuenta: (
-      id: string,
-      cambios: { nombre?: string; saldoInicial?: number; saldoHoy?: number },
-    ): Cuenta =>
+    editarCuenta: (id: string, cambios: { nombre?: string; saldoInicial?: number }): Cuenta =>
       unidad.ejecutar((r) => {
         const actual = cuentaActiva(r, id);
-        let saldoInicial =
-          cambios.saldoInicial === undefined
-            ? actual.saldoInicial
-            : crearDinero(cambios.saldoInicial);
-        if (cambios.saldoHoy !== undefined) {
-          saldoInicial = saldoInicialHoy(r, actual, cambios.saldoHoy, reloj.hoy());
-        }
         const cuenta: Cuenta = {
           ...actual,
           nombre: cambios.nombre === undefined ? actual.nombre : nombreValido(cambios.nombre),
-          saldoInicial,
+          saldoInicial:
+            cambios.saldoInicial === undefined
+              ? actual.saldoInicial
+              : crearDinero(cambios.saldoInicial),
           actualizadoEn: reloj.ahora(),
         };
         r.cuentas.guardar(cuenta);

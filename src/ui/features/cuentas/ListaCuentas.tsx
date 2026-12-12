@@ -5,7 +5,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { CuentaConSaldo } from '@/application/use-cases/consultas';
 import type { EntradaCuenta } from '@/application/use-cases/cuentas';
 import { ErrorDominio } from '@/domain/errors/error-dominio';
-import type { Dinero } from '@/domain/value-objects/dinero';
+import { crearDinero, formatearDinero, type Dinero } from '@/domain/value-objects/dinero';
 import { Amount } from '@/ui/components/Amount';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { CampoMonto } from '@/ui/components/CampoMonto';
@@ -93,7 +93,8 @@ function NuevaCuenta({ onCrear }: { onCrear: (entrada: EntradaCuenta) => void })
   );
 }
 
-export type CambiosCuenta = { nombre: string; saldoHoy?: number };
+/** `saldoReal`: lo que hay de verdad hoy; la diferencia se registra como "Descuadre". */
+export type CambiosCuenta = { nombre: string; saldoReal?: number };
 
 function EditarCuenta({
   cuenta,
@@ -104,16 +105,15 @@ function EditarCuenta({
   onGuardar: (cambios: CambiosCuenta) => void;
   onCancelar: () => void;
 }) {
-  const esBolsa = cuenta.tipo === 'QUINCENA';
   const [nombre, setNombre] = useState(cuenta.nombre);
   const [saldo, setSaldo] = useState(String(Math.max(cuenta.saldo, 0)));
   const [error, setError] = useState<string | null>(null);
+  const saldoReal = Number(saldo || '0');
+  const diferencia = saldoReal - cuenta.saldo;
 
   const guardar = () => {
     try {
-      // Solo se envía el saldo si cambió: así no se toca el saldo inicial sin necesidad.
-      const saldoHoy = Number(saldo || '0');
-      onGuardar(esBolsa || saldoHoy === cuenta.saldo ? { nombre } : { nombre, saldoHoy });
+      onGuardar(diferencia === 0 ? { nombre } : { nombre, saldoReal });
     } catch (e) {
       if (!(e instanceof ErrorDominio)) console.error(e);
       setError(e instanceof ErrorDominio ? e.message : 'No se pudo guardar. Intenta de nuevo.');
@@ -131,9 +131,16 @@ function EditarCuenta({
           className="h-12 rounded-tile border border-border bg-bg px-4 font-body text-[15px] text-text"
         />
       </View>
-      {esBolsa ? null : (
-        <CampoMonto etiqueta="¿Cuánto tienes hoy?" digitos={saldo} onChange={setSaldo} />
-      )}
+      <View className="gap-1.5">
+        <CampoMonto etiqueta="¿Cuánto tienes de verdad hoy?" digitos={saldo} onChange={setSaldo} />
+        <Text className="font-body text-[12px] text-text-muted">
+          {diferencia === 0
+            ? 'Si no coincide con lo real, escribe lo que tienes y la app registra la diferencia.'
+            : `${diferencia < 0 ? 'Faltan' : 'Sobran'} ${formatearDinero(
+                crearDinero(Math.abs(diferencia)),
+              )}: quedará como ${diferencia < 0 ? 'gasto' : 'ingreso'} "Descuadre" de hoy.`}
+        </Text>
+      </View>
       {error ? <Text className="font-body text-[13px] text-text">{error}</Text> : null}
       <BotonPrincipal etiqueta="Guardar" onPress={guardar} deshabilitado={!nombre.trim()} />
       <Pressable accessibilityRole="button" onPress={onCancelar} className="items-center py-2">

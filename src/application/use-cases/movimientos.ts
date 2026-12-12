@@ -4,7 +4,7 @@ import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { Reloj } from '../../domain/ports/reloj';
 import type { Repositorios } from '../../domain/ports/repositorios';
 import { saldoCuenta, saldoGrupo } from '../../domain/services/saldos';
-import { crearMonto, type Dinero } from '../../domain/value-objects/dinero';
+import { crearDinero, crearMonto, type Dinero } from '../../domain/value-objects/dinero';
 import { crearFecha, type Fecha } from '../../domain/value-objects/fecha';
 import { crearCasosDeudas } from './deudas';
 import { validarFechaRegistro } from './quincena';
@@ -89,33 +89,56 @@ function validarTransferencia(
 export function crearCasosMovimientos(dependencias: Dependencias) {
   const { unidad, reloj, generarId } = dependencias;
   const deudas = crearCasosDeudas(dependencias);
+  const registrarMovimiento = (entrada: EntradaMovimiento): Movimiento =>
+    unidad.ejecutar((r) => {
+      const cuentaId = entrada.cuentaId ?? r.cuentas.obtenerBolsa().id;
+      cuentaActiva(r, cuentaId);
+      categoriaDeTipo(r, entrada.categoriaId, entrada.tipo);
+      const fecha = entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy();
+      validarFechaRegistro(r, reloj.hoy(), fecha);
+      const ahora = reloj.ahora();
+      const movimiento: Movimiento = {
+        id: generarId(),
+        tipo: entrada.tipo,
+        monto: crearMonto(entrada.monto),
+        fecha,
+        cuentaId,
+        cuentaDestinoId: null,
+        categoriaId: entrada.categoriaId,
+        deudaId: null,
+        ocurrenciaId: null,
+        nota: entrada.nota ?? null,
+        medioPago: entrada.medioPago ?? null,
+        creadoEn: ahora,
+        actualizadoEn: ahora,
+      };
+      r.movimientos.guardar(movimiento);
+      return movimiento;
+    });
+
   return {
-    registrarMovimiento: (entrada: EntradaMovimiento): Movimiento =>
-      unidad.ejecutar((r) => {
-        const cuentaId = entrada.cuentaId ?? r.cuentas.obtenerBolsa().id;
-        cuentaActiva(r, cuentaId);
-        categoriaDeTipo(r, entrada.categoriaId, entrada.tipo);
-        const fecha = entrada.fecha ? crearFecha(entrada.fecha) : reloj.hoy();
-        validarFechaRegistro(r, reloj.hoy(), fecha);
-        const ahora = reloj.ahora();
-        const movimiento: Movimiento = {
-          id: generarId(),
-          tipo: entrada.tipo,
-          monto: crearMonto(entrada.monto),
-          fecha,
-          cuentaId,
-          cuentaDestinoId: null,
-          categoriaId: entrada.categoriaId,
-          deudaId: null,
-          ocurrenciaId: null,
-          nota: entrada.nota ?? null,
-          medioPago: entrada.medioPago ?? null,
-          creadoEn: ahora,
-          actualizadoEn: ahora,
-        };
-        r.movimientos.guardar(movimiento);
-        return movimiento;
-      }),
+    registrarMovimiento,
+
+    /**
+     * Deja la cuenta con lo que hay de verdad: registra la diferencia hoy como gasto
+     * (falta plata) o ingreso (sobra) con la nota "Descuadre". Sin diferencia, no hace nada.
+     */
+    cuadrarCuenta: (cuentaId: string, saldoReal: number): Movimiento | null => {
+      const real = crearDinero(saldoReal);
+      if (real < 0) throw new ErrorDominio('MONTO_INVALIDO', 'El saldo no puede ser negativo');
+      const actual = unidad.ejecutar((r) =>
+        saldoCuenta(cuentaActiva(r, cuentaId), r.movimientos.listar()),
+      );
+      const diferencia = real - actual;
+      if (diferencia === 0) return null;
+      return registrarMovimiento({
+        tipo: diferencia < 0 ? 'GASTO' : 'INGRESO',
+        monto: Math.abs(diferencia),
+        categoriaId: diferencia < 0 ? 'cat-gasto-otro' : 'cat-ingreso-otro',
+        cuentaId,
+        nota: 'Descuadre',
+      });
+    },
 
     transferirEntreCuentas: (entrada: EntradaTransferencia): Movimiento =>
       unidad.ejecutar((r) => {

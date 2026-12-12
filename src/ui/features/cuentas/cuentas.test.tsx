@@ -152,9 +152,10 @@ test('ListaCuentas cambia el saldo de hoy de una billetera', async () => {
   );
   await fireEvent.press(screen.getByRole('button', { name: /Nequi/ }));
   expect(screen.getByDisplayValue('$ 20.000')).toBeTruthy();
-  await fireEvent.changeText(screen.getByLabelText('¿Cuánto tienes hoy?'), '50000');
+  await fireEvent.changeText(screen.getByLabelText('¿Cuánto tienes de verdad hoy?'), '5000');
+  expect(screen.getByText('Faltan $ 15.000: quedará como gasto "Descuadre" de hoy.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
-  expect(onEditar).toHaveBeenCalledWith('n', { nombre: 'Nequi', saldoHoy: 50000 });
+  expect(onEditar).toHaveBeenCalledWith('n', { nombre: 'Nequi', saldoReal: 5000 });
 });
 
 test('ListaCuentas renombra la bolsa de la quincena al tocarla', async () => {
@@ -170,7 +171,6 @@ test('ListaCuentas renombra la bolsa de la quincena al tocarla', async () => {
   );
   await fireEvent.press(screen.getByRole('button', { name: /Quincena/ }));
   await fireEvent.changeText(screen.getByLabelText('Nuevo nombre'), 'Débito Bancolombia');
-  expect(screen.queryByLabelText('¿Cuánto tienes hoy?')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
   expect(onEditar).toHaveBeenCalledWith('q', { nombre: 'Débito Bancolombia' });
   expect(screen.queryByLabelText('Nuevo nombre')).toBeNull();
