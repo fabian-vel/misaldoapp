@@ -27,8 +27,8 @@ const mov = (
 });
 
 const rango = (desde: string, hasta: string) => ({
-  desde: crearFecha(desde) as Fecha,
-  hasta: crearFecha(hasta) as Fecha,
+  inicio: crearFecha(desde) as Fecha,
+  fin: crearFecha(hasta) as Fecha,
 });
 
 const datos: DatosMovimientos = {

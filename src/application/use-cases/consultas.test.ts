@@ -196,7 +196,7 @@ describe('obtenerMovimientos', () => {
       ['2026-11-21', 'Bono'],
       ['2026-11-20', 'Comida'],
     ]);
-    expect(datos.periodos.mes).toEqual({ desde: '2026-11-01', hasta: '2026-11-30' });
+    expect(datos.periodos.mes).toEqual({ inicio: '2026-11-01', fin: '2026-11-30' });
     expect(datos.periodos.anterior).toBeNull();
 
     const todos = { periodo: 'TODO', tipo: 'TODOS', cuentaId: null } as const;

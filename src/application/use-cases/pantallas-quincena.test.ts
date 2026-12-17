@@ -59,13 +59,15 @@ describe('prepararConfirmacion', () => {
     expect(quincena.prepararConfirmacion()?.fechasPosibles).toEqual([]);
   });
 
-  test('si el pago se retrasó también ofrece hoy', () => {
+  test('si el pago se retrasó ofrece todos los días hasta hoy', () => {
     entorno.irA('2026-11-18');
     expect(quincena.prepararConfirmacion()?.fechasPosibles).toEqual([
       '2026-11-12',
       '2026-11-13',
       '2026-11-14',
       '2026-11-15',
+      '2026-11-16',
+      '2026-11-17',
       '2026-11-18',
     ]);
   });

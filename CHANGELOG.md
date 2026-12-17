@@ -1,5 +1,10 @@
 # Cambios
 
+## Sin publicar
+
+- Confirmar quincena: se puede elegir cualquier día hasta hoy en una fila que se desliza, y viene marcado hoy. Antes, si el pago se retrasaba, ese día quedaba fuera de la pantalla.
+- El corte se hace en el momento de confirmar: lo registrado ese mismo día antes de confirmar sale de la quincena que termina y lo de después, de la nueva. El filtro por quincena de Movimientos usa la misma división.
+
 ## 1.2.0 — 2026-12-12
 
 Se instala encima de la 1.1.0 sin borrar datos.

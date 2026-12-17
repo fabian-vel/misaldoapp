@@ -1,6 +1,6 @@
 import type { MovimientoSaldo } from '../entities/movimiento';
 import { crearDinero, restarDinero, sumarDinero, type Dinero } from '../value-objects/dinero';
-import type { Periodo } from '../value-objects/periodo';
+import { esAnteriorA, esHastaElFinDe, type Periodo } from '../value-objects/periodo';
 import { efectoEnGrupo, saldoGrupo, type CuentaSaldo } from './saldos';
 
 export type CorteQuincena = {
@@ -40,9 +40,9 @@ export function calcularCorte(
     totales[clave] = sumarDinero(totales[clave], crearDinero(Math.abs(valor)));
   };
 
-  const hastaFin = movimientos.filter((m) => m.fecha <= periodo.fin);
+  const hastaFin = movimientos.filter((m) => esHastaElFinDe(m, periodo));
   for (const movimiento of hastaFin) {
-    if (movimiento.fecha < periodo.inicio) continue;
+    if (esAnteriorA(movimiento, periodo)) continue;
     const efecto = efectoEnGrupo(movimiento, cuentas);
     if (efecto === 0) continue;
     if (movimiento.tipo === 'INGRESO') acumular('ingresos', efecto);
@@ -57,7 +57,7 @@ export function calcularCorte(
   return {
     saldoAnterior: saldoGrupo(
       cuentas,
-      movimientos.filter((m) => m.fecha < periodo.inicio),
+      movimientos.filter((m) => esAnteriorA(m, periodo)),
     ),
     ...totales,
     sobrante: saldoGrupo(cuentas, hastaFin),

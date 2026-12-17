@@ -29,7 +29,8 @@ export function crearEntorno(fechaInicial: string) {
   });
 
   let hoy: Fecha = crearFecha(fechaInicial);
-  const reloj: Reloj = { hoy: () => hoy, ahora: () => `${hoy}T12:00:00.000Z` };
+  let hora = '12:00';
+  const reloj: Reloj = { hoy: () => hoy, ahora: () => `${hoy}T${hora}:00.000Z` };
   aplicarSemillas(db, reloj.ahora());
 
   // Notificador falso: guarda lo que se programaría en el teléfono.
@@ -54,8 +55,10 @@ export function crearEntorno(fechaInicial: string) {
     dependencias,
     notificador,
     repos: crearRepositorios(db),
-    irA: (fecha: string) => {
+    /** `horaUtc` como `15:30`; por defecto, mediodía. */
+    irA: (fecha: string, horaUtc = '12:00') => {
       hoy = crearFecha(fecha);
+      hora = horaUtc;
     },
     cerrar: () => sqlite.close(),
   };

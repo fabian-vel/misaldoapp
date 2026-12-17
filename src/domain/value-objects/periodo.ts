@@ -8,7 +8,38 @@ export type Periodo = {
   readonly pagoProgramado: Fecha;
   /** Fecha programada del pago que abrirá la siguiente. */
   readonly proximoPago: Fecha;
+  /** Instantes que parten el día del pago; sin ellos, ese día completo es de la quincena nueva. */
+  readonly abiertoEn?: string;
+  readonly cerradoEn?: string;
 };
+
+/**
+ * Si el sueldo se confirma el mismo día en que llegó, lo registrado antes de confirmar se pagó con
+ * plata de la quincena anterior. Si se confirma otro día, no se sabe y se divide por fecha.
+ */
+export const instanteDeCorte = (fechaReal: Fecha, confirmadoEn: string): string | undefined =>
+  // El día termina a medianoche de Bogotá (UTC−5).
+  confirmadoEn < `${sumarDias(fechaReal, 1)}T05:00:00.000Z` ? confirmadoEn : undefined;
+
+type Registrado = { readonly fecha: Fecha; readonly creadoEn?: string };
+
+const antesDe = (m: Registrado, fecha: Fecha, instante?: string): boolean =>
+  m.fecha < fecha ||
+  (m.fecha === fecha &&
+    instante !== undefined &&
+    m.creadoEn !== undefined &&
+    m.creadoEn < instante);
+
+export const esAnteriorA = (
+  m: Registrado,
+  periodo: Pick<Periodo, 'inicio' | 'abiertoEn'>,
+): boolean => antesDe(m, periodo.inicio, periodo.abiertoEn);
+
+/** Cae en la quincena o en una anterior. */
+export const esHastaElFinDe = (
+  m: Registrado,
+  periodo: Pick<Periodo, 'fin' | 'cerradoEn'>,
+): boolean => antesDe(m, sumarDias(periodo.fin, 1), periodo.cerradoEn);
 
 // shortcut: días de pago fijos (15 y último), parametrizar si la app se abre a otros usuarios.
 const DIA_QUINCENA = 15;

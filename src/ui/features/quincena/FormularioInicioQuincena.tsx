@@ -6,8 +6,9 @@ import { ErrorDominio } from '@/domain/errors/error-dominio';
 import type { Fecha } from '@/domain/value-objects/fecha';
 import { BotonPrincipal } from '@/ui/components/BotonPrincipal';
 import { CampoMonto } from '@/ui/components/CampoMonto';
-import { Segmented } from '@/ui/components/Segmented';
 import { formatearFechaCorta } from '@/ui/formato';
+
+import { SelectorDiaPago } from './SelectorDiaPago';
 
 type Props = {
   preparacion: PreparacionInicio;
@@ -53,15 +54,7 @@ export function FormularioInicioQuincena({ preparacion, onEmpezar, onTodaviaNo }
         </Text>
       </View>
       {fechasPosibles.length > 1 ? (
-        <Segmented
-          etiquetaAccesible="Fecha en que llegó el pago"
-          valor={fecha}
-          onChange={setFecha}
-          opciones={fechasPosibles.map((f) => ({
-            valor: f,
-            etiqueta: `Llegó el ${formatearFechaCorta(f)}`,
-          }))}
-        />
+        <SelectorDiaPago fechas={fechasPosibles} valor={fecha} onChange={setFecha} />
       ) : null}
       <CampoMonto
         etiqueta="¿Cuánto te queda hoy en la cuenta del sueldo?"

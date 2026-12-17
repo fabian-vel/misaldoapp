@@ -115,6 +115,30 @@ describe('FormularioConfirmacion', () => {
     });
   });
 
+  test('si el pago se retrasó, empieza en hoy y muestra primero los días recientes', async () => {
+    const onConfirmar = jest.fn();
+    await render(
+      <FormularioConfirmacion
+        preparacion={{
+          ...preparacion,
+          fechasPosibles: [f('2026-11-30'), f('2026-12-01'), f('2026-12-02')],
+        }}
+        categorias={categorias}
+        cuentas={cuentas}
+        previsualizar={() => corte}
+        onConfirmar={onConfirmar}
+        onCerrar={jest.fn()}
+      />,
+    );
+    expect(screen.getAllByText(/^Llegó el/).map((t) => t.props.children)).toEqual([
+      'Llegó el 2 dic',
+      'Llegó el 1 dic',
+      'Llegó el 30 nov',
+    ]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Sí, confirmar' }));
+    expect(onConfirmar).toHaveBeenCalledWith(expect.objectContaining({ fechaReal: '2026-12-02' }));
+  });
+
   test('reparte el sobrante entre una cuenta y un gasto', async () => {
     const onConfirmar = jest.fn();
     await render(

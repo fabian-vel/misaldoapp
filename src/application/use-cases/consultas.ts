@@ -19,7 +19,7 @@ import {
   ultimoDiaDelMes,
   type Fecha,
 } from '../../domain/value-objects/fecha';
-import type { Periodo } from '../../domain/value-objects/periodo';
+import { esAnteriorA, esHastaElFinDe, type Periodo } from '../../domain/value-objects/periodo';
 import type { Dependencias } from './dependencias';
 import { CLAVE_NOMBRE } from './perfil';
 import { crearCasosQuincena, fechaMinimaRegistro } from './quincena';
@@ -81,7 +81,7 @@ export type MovimientoListado = MovimientoReciente & {
   readonly cuentaIds: readonly string[];
 };
 
-export type RangoFechas = { readonly desde: Fecha; readonly hasta: Fecha };
+export type RangoFechas = Pick<Periodo, 'inicio' | 'fin' | 'abiertoEn' | 'cerradoEn'>;
 
 export type DatosMovimientos = {
   readonly hoy: Fecha;
@@ -122,7 +122,7 @@ export function filtrarMovimientos(
   const movimientos = datos.movimientos.filter(
     (m) =>
       (filtro.periodo === 'TODO' ||
-        (rango !== null && m.fecha >= rango.desde && m.fecha <= rango.hasta)) &&
+        (rango !== null && !esAnteriorA(m, rango) && esHastaElFinDe(m, rango))) &&
       (filtro.tipo === 'TODOS' || m.tipo === filtro.tipo) &&
       (filtro.cuentaId === null || m.cuentaIds.includes(filtro.cuentaId)),
   );
@@ -397,14 +397,15 @@ export function crearConsultas(dependencias: Dependencias) {
             (u, c) => (!u || c.fechaInicio > u.fechaInicio ? c : u),
             null,
           );
+        const anterior = ultimo ? (quincena.obtenerCorte(ultimo.id)?.periodo ?? null) : null;
         return {
           hoy,
           movimientos,
           cuentas: cuentas.map((c) => ({ id: c.id, nombre: c.nombre })),
           periodos: {
-            quincena: { desde: periodo.inicio, hasta: hoy > periodo.fin ? hoy : periodo.fin },
-            anterior: ultimo ? { desde: ultimo.fechaInicio, hasta: ultimo.fechaFin } : null,
-            mes: { desde: crearFecha(`${hoy.slice(0, 7)}-01`), hasta: ultimoDiaDelMes(hoy) },
+            quincena: periodo,
+            anterior,
+            mes: { inicio: crearFecha(`${hoy.slice(0, 7)}-01`), fin: ultimoDiaDelMes(hoy) },
           },
         };
       });

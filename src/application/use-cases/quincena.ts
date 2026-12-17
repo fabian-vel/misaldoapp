@@ -20,6 +20,7 @@ import { crearMonto, type Dinero } from '../../domain/value-objects/dinero';
 import {
   crearFecha,
   descomponerFecha,
+  diferenciaDias,
   sumarDias,
   ultimoDiaDelMes,
   type Fecha,
@@ -27,6 +28,7 @@ import {
 import {
   abrirPeriodo,
   DIAS_ADELANTO_PAGO,
+  instanteDeCorte,
   periodoProgramado,
   siguientePagoProgramado,
   type Periodo,
@@ -100,7 +102,7 @@ export type PreparacionInicio = {
 
 export type PreparacionConfirmacion = {
   readonly ocurrencia: { id: string; fecha: Fecha; monto: Dinero };
-  /** Vacía si todavía no se puede confirmar (faltan más de un día). */
+  /** Vacía si todavía no se puede confirmar (faltan más de DIAS_ADELANTO_PAGO días). */
   readonly fechasPosibles: readonly Fecha[];
 };
 
@@ -147,11 +149,20 @@ function ultimaConfirmada(r: Repositorios): { ocurrencia: Ocurrencia; fechaReal:
   return { ocurrencia, fechaReal: movimiento.fecha };
 }
 
+/** Momento del corte que abrió la quincena que empieza en `inicio`; la primera no tiene. */
+function aperturaDe(r: Repositorios, inicio: Fecha): string | undefined {
+  const anterior = r.cortes.listar().find((c) => sumarDias(c.fechaFin, 1) === inicio);
+  return anterior && instanteDeCorte(inicio, anterior.cerradoEn);
+}
+
 /** Sigue abierta hasta confirmar el próximo sueldo, aunque este llegue tarde. */
 function periodoVigente(r: Repositorios, hoy: Fecha): Periodo {
   const previa = ultimaConfirmada(r);
   if (!previa) return periodoProgramado(hoy);
-  const periodo = abrirPeriodo(previa.ocurrencia.fecha, previa.fechaReal);
+  const periodo = {
+    ...abrirPeriodo(previa.ocurrencia.fecha, previa.fechaReal),
+    abiertoEn: aperturaDe(r, previa.fechaReal),
+  };
   return hoy > periodo.fin ? { ...periodo, fin: hoy } : periodo;
 }
 
@@ -178,11 +189,20 @@ export function validarFechaRegistro(r: Repositorios, hoy: Fecha, fecha: Fecha):
   );
 }
 
-const periodoDeCorte = (inicio: Fecha, fin: Fecha, pagoProgramado: Fecha): Periodo => ({
+/** La quincena que empezó en `inicio` y se cierra porque el sueldo siguiente llegó en `fechaReal`. */
+const periodoDeCorte = (
+  r: Repositorios,
+  inicio: Fecha,
+  pagoProgramado: Fecha,
+  fechaReal: Fecha,
+  confirmadoEn: string,
+): Periodo => ({
   inicio,
-  fin,
+  fin: sumarDias(fechaReal, -1),
   pagoProgramado,
   proximoPago: siguientePagoProgramado(pagoProgramado),
+  abiertoEn: aperturaDe(r, inicio),
+  cerradoEn: instanteDeCorte(fechaReal, confirmadoEn),
 });
 
 export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
@@ -344,9 +364,12 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         const ids = reglasSueldo(r).map((regla) => regla.id);
         const ocurrencia = r.ocurrencias.listarPendientes().find((o) => ids.includes(o.reglaId));
         if (!ocurrencia) return null;
-        const candidatas = [...diasDePago(ocurrencia.fecha), hoy];
-        const fechasPosibles = [...new Set(candidatas)].sort().filter((fecha) => {
-          if (fecha > hoy) return false;
+        const desde = sumarDias(ocurrencia.fecha, -DIAS_ADELANTO_PAGO);
+        const candidatas = Array.from(
+          { length: Math.max(diferenciaDias(desde, hoy) + 1, 0) },
+          (_, i) => sumarDias(desde, i),
+        );
+        const fechasPosibles = candidatas.filter((fecha) => {
           try {
             abrirPeriodo(ocurrencia.fecha, fecha);
             return true;
@@ -363,10 +386,15 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
       unidad.ejecutar((r) => {
         const previa = ultimaConfirmada(r);
         if (!previa) return null;
-        const fin = sumarDias(crearFecha(fechaReal), -1);
         return calcularCorte(
           r.cuentas.listarQuincena(),
-          periodoDeCorte(previa.fechaReal, fin, previa.ocurrencia.fecha),
+          periodoDeCorte(
+            r,
+            previa.fechaReal,
+            previa.ocurrencia.fecha,
+            crearFecha(fechaReal),
+            reloj.ahora(),
+          ),
           r.movimientos.listar(),
         );
       }),
@@ -474,8 +502,14 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
           }
           return { periodo, corte: null };
         }
-        const fechaFin = sumarDias(fechaReal, -1);
-        const periodoCerrado = periodoDeCorte(previa.fechaReal, fechaFin, previa.ocurrencia.fecha);
+        const periodoCerrado = periodoDeCorte(
+          r,
+          previa.fechaReal,
+          previa.ocurrencia.fecha,
+          fechaReal,
+          ahora,
+        );
+        const fechaFin = periodoCerrado.fin;
         if (reparto.length > 0) {
           const bolsa = r.cuentas.obtenerBolsa();
           const { sobrante } = calcularCorte(
@@ -595,9 +629,11 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
         const registro = r.cortes.listar().find((c) => c.id === id);
         if (!registro) return null;
         const periodo = periodoDeCorte(
+          r,
           registro.fechaInicio,
-          registro.fechaFin,
           registro.pagoProgramado,
+          sumarDias(registro.fechaFin, 1),
+          registro.cerradoEn,
         );
         return {
           periodo,

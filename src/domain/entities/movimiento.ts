@@ -25,6 +25,8 @@ export type MovimientoSaldo = {
   readonly cuentaId: string | null;
   readonly cuentaDestinoId?: string | null;
   readonly deudaId?: string | null;
+  /** Timestamp ISO UTC del registro; ordena los movimientos del día en que llega el sueldo. */
+  readonly creadoEn?: string;
 };
 
 export type Movimiento = MovimientoSaldo & {

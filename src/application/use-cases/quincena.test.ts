@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { crearMonto } from '../../domain/value-objects/dinero';
 import { crearFecha } from '../../domain/value-objects/fecha';
-import { crearConsultas } from './consultas';
+import { crearConsultas, filtrarMovimientos } from './consultas';
 import { crearCasosCuentas } from './cuentas';
 import { codigoDe, crearEntorno } from './entorno-prueba';
 import { crearCasosMovimientos } from './movimientos';
@@ -378,6 +378,103 @@ describe('corte y sobrante', () => {
     expect(quincena.obtenerCorte(registro.id)?.corte.sobrante).toBe(1500000);
     expect(quincena.obtenerResumenQuincena().resumen.saldoAnterior).toBe(1500000);
     expect(quincena.obtenerCorte('x')).toBeNull();
+  });
+});
+
+describe('gastos del mismo día en que llega el sueldo', () => {
+  const gastarA = (monto: number, fecha: string, hora: string) => {
+    entorno.irA(fecha, hora);
+    return movimientos.registrarMovimiento({ tipo: 'GASTO', monto, categoriaId: MERCADO });
+  };
+  const confirmarA = (hora: string, hoy: string, fechaReal = hoy) => {
+    entorno.irA(hoy, hora);
+    return quincena.confirmarSueldo({
+      ocurrenciaId: pendiente('2026-11-30').id,
+      monto: 3200000,
+      fechaReal,
+    });
+  };
+  beforeEach(() => confirmar('2026-11-15', '2026-11-15', 2928));
+
+  test('lo registrado antes de confirmar sale del corte; lo de después, de la nueva', () => {
+    gastarA(2000, '2026-12-02', '15:55');
+    entorno.irA('2026-12-02', '16:00');
+    expect(quincena.previsualizarCorte('2026-12-02')).toMatchObject({
+      gastos: 2000,
+      sobrante: 928,
+    });
+
+    const { corte } = confirmarA('16:00', '2026-12-02');
+    expect(corte).toMatchObject({ gastos: 2000, sobrante: 928 });
+    gastarA(5000, '2026-12-02', '17:00');
+
+    expect(quincena.obtenerResumenQuincena().resumen).toMatchObject({
+      saldoAnterior: 928,
+      ingresos: 3200000,
+      gastos: 5000,
+      disponible: 3195928,
+    });
+    const registro = entorno.repos.cortes.ultimo();
+    expect(quincena.obtenerCorte(registro?.id ?? '')?.corte).toEqual(corte);
+
+    const datos = crearConsultas(entorno.dependencias).obtenerMovimientos();
+    const total = (periodo: 'QUINCENA' | 'ANTERIOR') =>
+      filtrarMovimientos(datos, { periodo, tipo: 'GASTO', cuentaId: null }).total;
+    expect(total('ANTERIOR')).toBe(2000);
+    expect(total('QUINCENA')).toBe(5000);
+  });
+
+  test('la siguiente quincena conserva la división al cerrarse', () => {
+    gastarA(2000, '2026-11-30', '15:55');
+    confirmarA('16:00', '2026-11-30');
+    gastarA(5000, '2026-11-30', '17:00');
+    const { corte } = confirmar('2026-12-15');
+    expect(corte).toMatchObject({ saldoAnterior: 928, gastos: 5000, sobrante: 3195928 });
+  });
+
+  test('de noche en Colombia sigue siendo el mismo día aunque en UTC sea el siguiente', () => {
+    gastarA(2000, '2026-11-30', '15:55');
+    const { reloj } = entorno.dependencias;
+    const noche = crearCasosQuincena({
+      ...entorno.dependencias,
+      reloj: { hoy: reloj.hoy, ahora: () => '2026-12-01T04:59:00.000Z' },
+    });
+    expect(noche.previsualizarCorte('2026-11-30')?.sobrante).toBe(928);
+  });
+
+  test('si se confirma días después, el día de llegada es completo de la nueva', () => {
+    gastarA(2000, '2026-11-30', '15:55');
+    const { corte } = confirmarA('16:00', '2026-12-02', '2026-11-30');
+    expect(corte).toMatchObject({ gastos: 0, sobrante: 2928 });
+    expect(disponible()).toBe(3200928);
+  });
+
+  test('no deja repartir lo que ya se gastó hoy', () => {
+    const nequi = crearCasosCuentas(entorno.dependencias).crearCuenta({
+      nombre: 'Nequi',
+      tipo: 'BILLETERA',
+    });
+    gastarA(2000, '2026-11-30', '15:55');
+    entorno.irA('2026-11-30', '16:00');
+    const repartir = (monto: number) =>
+      quincena.confirmarSueldo({
+        ocurrenciaId: pendiente('2026-11-30').id,
+        monto: 3200000,
+        fechaReal: '2026-11-30',
+        reparto: [{ tipo: 'TRANSFERENCIA', cuentaDestinoId: nequi.id, monto }],
+      });
+    expect(codigoDe(() => repartir(929))).toBe('DISPONIBLE_INSUFICIENTE');
+    expect(repartir(928).corte?.sobrante).toBe(0);
+  });
+
+  test('deshacer devuelve el gasto a la quincena reabierta', () => {
+    gastarA(2000, '2026-11-30', '15:55');
+    confirmarA('16:00', '2026-11-30');
+    quincena.deshacerConfirmacionSueldo(quincena.ultimoSueldoConfirmado()?.ocurrenciaId ?? '');
+    expect(quincena.obtenerResumenQuincena().resumen).toMatchObject({
+      gastos: 2000,
+      disponible: 928,
+    });
   });
 });
 

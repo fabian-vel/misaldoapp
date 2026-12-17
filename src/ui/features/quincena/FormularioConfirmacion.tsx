@@ -25,6 +25,7 @@ import { formatearFechaCorta } from '@/ui/formato';
 import { colores } from '@/ui/theme/tokens';
 
 import { RepartoSobrante, type ParteReparto } from './RepartoSobrante';
+import { SelectorDiaPago } from './SelectorDiaPago';
 
 type NovedadLista = Novedad & { clave: number; nombre: string };
 
@@ -99,9 +100,8 @@ export function FormularioConfirmacion({
   const { top, bottom } = useSafeAreaInsets();
   const { ocurrencia, fechasPosibles } = preparacion;
   const [digitos, setDigitos] = useState(String(ocurrencia.monto));
-  const [fecha, setFecha] = useState<Fecha | undefined>(
-    fechasPosibles.includes(ocurrencia.fecha) ? ocurrencia.fecha : fechasPosibles.at(-1),
-  );
+  // Por defecto llegó hoy: es lo normal al confirmar, aunque el pago se haya retrasado.
+  const [fecha, setFecha] = useState<Fecha | undefined>(fechasPosibles.at(-1));
   const [novedades, setNovedades] = useState<NovedadLista[]>([]);
   const [tipoNueva, setTipoNueva] = useState<Novedad['tipo']>('INGRESO');
   const [categoriaNueva, setCategoriaNueva] = useState<string | null>(null);
@@ -205,17 +205,13 @@ export function FormularioConfirmacion({
                 <Text className="font-body text-[15px] text-text-muted">en tu quincena?</Text>
               </Card>
             )}
-            <Segmented
-              etiquetaAccesible="Fecha real del pago"
+            <SelectorDiaPago
+              fechas={fechasPosibles}
               valor={fecha}
               onChange={(nueva) => {
                 setFecha(nueva);
                 setPartes([]); // otro día cambia el sobrante
               }}
-              opciones={fechasPosibles.map((f) => ({
-                valor: f,
-                etiqueta: `Llegó el ${formatearFechaCorta(f)}`,
-              }))}
             />
 
             {otroValor ? (
