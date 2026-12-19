@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.2.2 — 2026-12-19
+
+Se instala encima de la 1.2.1 sin borrar datos.
+
+- Corrige el cierre de la app al tocar "Ver todos" en Inicio (error de la 1.2.1).
+- Tocar un próximo pago en Inicio abre Quincena, donde se marca como pagado aunque todavía no haya vencido.
+
 ## 1.2.1 — 2026-12-17
 
 Se instala encima de la 1.2.0 sin borrar datos.
