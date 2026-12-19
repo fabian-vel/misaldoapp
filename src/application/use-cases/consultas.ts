@@ -22,7 +22,7 @@ import {
 import { esAnteriorA, esHastaElFinDe, type Periodo } from '../../domain/value-objects/periodo';
 import type { Dependencias } from './dependencias';
 import { CLAVE_NOMBRE } from './perfil';
-import { crearCasosQuincena, fechaMinimaRegistro } from './quincena';
+import { crearCasosQuincena, fechaMinimaRegistro, periodoDelCorte } from './quincena';
 
 export type CuentaConSaldo = {
   readonly id: string;
@@ -397,7 +397,8 @@ export function crearConsultas(dependencias: Dependencias) {
             (u, c) => (!u || c.fechaInicio > u.fechaInicio ? c : u),
             null,
           );
-        const anterior = ultimo ? (quincena.obtenerCorte(ultimo.id)?.periodo ?? null) : null;
+        // En el mismo trabajo: en el celular, una transacción dentro de otra cierra la app.
+        const anterior = ultimo ? periodoDelCorte(r, ultimo) : null;
         return {
           hoy,
           movimientos,

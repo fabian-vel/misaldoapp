@@ -148,6 +148,22 @@ test('no se puede marcar dos veces', () => {
   expect(p.entorno.repos.movimientos.listar()).toHaveLength(1);
 });
 
+test('un pago se puede marcar antes de su fecha y queda con la fecha de hoy', () => {
+  const regla = pagos.crearPagoProgramado({
+    nombre: 'Plan tigo',
+    monto: 53000,
+    dia: 20,
+    categoriaId: 'cat-gasto-servicios',
+  });
+  const futura = p.entorno.repos.ocurrencias
+    .listarPendientes()
+    .find((o) => o.reglaId === regla.id && o.fecha > p.entorno.dependencias.reloj.hoy());
+  if (!futura) throw new Error('sin pago futuro');
+  const movimiento = pagos.marcarOcurrenciaPagada(futura.id);
+  expect(movimiento.fecha).toBe(p.entorno.dependencias.reloj.hoy());
+  expect(p.entorno.repos.ocurrencias.obtener(futura.id)?.estado).toBe('PAGADA');
+});
+
 describe('borrar el movimiento desde la lista', () => {
   const movimientos = () => crearCasosMovimientos(p.entorno.dependencias);
 

@@ -54,6 +54,8 @@ type Props = {
   /** Tocar un movimiento reciente: ver y eliminar. */
   onVerMovimientos: () => void;
   onMovimiento: (movimiento: MovimientoReciente) => void;
+  /** Tocar un próximo pago: abre Quincena, donde se marca como pagado aunque no haya vencido. */
+  onVerPagos?: () => void;
   onGuardarNombre: (nombre: string) => void;
 };
 
@@ -67,6 +69,7 @@ export function ResumenInicio({
   onVerMovimientos,
   onEmpezarQuincena,
   onMovimiento,
+  onVerPagos,
   onGuardarNombre,
 }: Props) {
   const { resumen, hoy } = datos;
@@ -189,19 +192,27 @@ export function ResumenInicio({
           <Titulo>Próximos pagos</Titulo>
           <View className="flex-row gap-2.5">
             {datos.proximosPagos.map((pago, i) => (
-              <Card key={pago.id} className={`flex-1 gap-2.5 ${i === 0 ? 'border-accent' : ''}`}>
-                <Text
-                  className={`self-start rounded-full px-2 py-1 font-body-semibold text-[11px] ${
-                    i === 0 ? 'bg-accent text-on-accent' : 'bg-border text-text'
-                  }`}
-                >
-                  {formatearFechaRelativa(pago.fecha, hoy)}
-                </Text>
-                <Text numberOfLines={1} className="font-body-semibold text-[14px] text-text">
-                  {pago.nombre}
-                </Text>
-                <Amount valor={pago.monto} tamano="destacado" />
-              </Card>
+              <Pressable
+                key={pago.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Pagar ${pago.nombre}`}
+                onPress={onVerPagos}
+                className="flex-1"
+              >
+                <Card className={`gap-2.5 ${i === 0 ? 'border-accent' : ''}`}>
+                  <Text
+                    className={`self-start rounded-full px-2 py-1 font-body-semibold text-[11px] ${
+                      i === 0 ? 'bg-accent text-on-accent' : 'bg-border text-text'
+                    }`}
+                  >
+                    {formatearFechaRelativa(pago.fecha, hoy)}
+                  </Text>
+                  <Text numberOfLines={1} className="font-body-semibold text-[14px] text-text">
+                    {pago.nombre}
+                  </Text>
+                  <Amount valor={pago.monto} tamano="destacado" />
+                </Card>
+              </Pressable>
             ))}
           </View>
         </View>

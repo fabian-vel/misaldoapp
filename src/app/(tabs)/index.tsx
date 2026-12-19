@@ -22,6 +22,7 @@ export default function InicioScreen() {
         onVerGastos={() => router.push('/gastos')}
         onVerMovimientos={() => router.push('/movimientos')}
         onEmpezarQuincena={() => router.push('/empezar-quincena')}
+        onVerPagos={() => router.navigate('/quincena')}
         onMovimiento={(m) => confirmarEliminar(m, datos.hoy, recargar)}
         onGuardarNombre={(nombre) => {
           casos().perfil.guardarNombre(nombre);

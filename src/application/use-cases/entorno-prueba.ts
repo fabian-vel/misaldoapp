@@ -5,6 +5,7 @@ import path from 'path';
 
 import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { Reloj } from '../../domain/ports/reloj';
+import type { UnidadDeTrabajo } from '../../domain/ports/repositorios';
 import type { Aviso } from '../../domain/services/avisos';
 import { crearFecha, type Fecha } from '../../domain/value-objects/fecha';
 import { crearAlmacenRespaldo } from '../../infrastructure/backup/respaldo-json';
@@ -44,8 +45,24 @@ export function crearEntorno(fechaInicial: string) {
     },
   };
 
+  // better-sqlite3 acepta transacciones anidadas, pero expo-sqlite no y la app se cierra:
+  // aquí también fallan, para que las pruebas lo detecten.
+  const unidadReal = crearUnidadDeTrabajo(db);
+  let abierta = false;
+  const unidad: UnidadDeTrabajo = {
+    ejecutar: (trabajo) => {
+      if (abierta) throw new Error('Transacción dentro de otra transacción');
+      abierta = true;
+      try {
+        return unidadReal.ejecutar(trabajo);
+      } finally {
+        abierta = false;
+      }
+    },
+  };
+
   const dependencias: Dependencias = {
-    unidad: crearUnidadDeTrabajo(db),
+    unidad,
     reloj,
     generarId: () => `id-${++secuencia}`,
     respaldo: crearAlmacenRespaldo(db),

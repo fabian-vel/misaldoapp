@@ -6,6 +6,7 @@ import {
 } from '../../domain/entities/movimiento';
 import { esDeLaQuincena } from '../../domain/entities/cuenta';
 import type { Ocurrencia } from '../../domain/entities/ocurrencia';
+import type { RegistroCorte } from '../../domain/entities/registro-corte';
 import type { ReglaRecurrencia } from '../../domain/entities/regla-recurrencia';
 import { ErrorDominio } from '../../domain/errors/error-dominio';
 import type { Repositorios } from '../../domain/ports/repositorios';
@@ -190,6 +191,16 @@ export function validarFechaRegistro(r: Repositorios, hoy: Fecha, fecha: Fecha):
 }
 
 /** La quincena que empezó en `inicio` y se cierra porque el sueldo siguiente llegó en `fechaReal`. */
+/** Las fechas de un corte guardado, con los instantes que parten sus días de pago. */
+export const periodoDelCorte = (r: Repositorios, registro: RegistroCorte): Periodo =>
+  periodoDeCorte(
+    r,
+    registro.fechaInicio,
+    registro.pagoProgramado,
+    sumarDias(registro.fechaFin, 1),
+    registro.cerradoEn,
+  );
+
 const periodoDeCorte = (
   r: Repositorios,
   inicio: Fecha,
@@ -628,13 +639,7 @@ export function crearCasosQuincena({ unidad, reloj, generarId }: Dependencias) {
       unidad.ejecutar((r) => {
         const registro = r.cortes.listar().find((c) => c.id === id);
         if (!registro) return null;
-        const periodo = periodoDeCorte(
-          r,
-          registro.fechaInicio,
-          registro.pagoProgramado,
-          sumarDias(registro.fechaFin, 1),
-          registro.cerradoEn,
-        );
+        const periodo = periodoDelCorte(r, registro);
         return {
           periodo,
           corte: calcularCorte(r.cuentas.listarQuincena(), periodo, r.movimientos.listar()),

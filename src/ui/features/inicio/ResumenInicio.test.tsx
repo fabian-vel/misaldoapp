@@ -136,6 +136,7 @@ test('avisa si el sueldo está atrasado', async () => {
 
 test('lista cuentas, próximos pagos y movimientos', async () => {
   const onMoverPlata = jest.fn();
+  const onVerPagos = jest.fn();
   await render(
     <ResumenInicio
       onConfirmar={jest.fn()}
@@ -146,6 +147,7 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
       onVerMovimientos={jest.fn()}
       onEmpezarQuincena={jest.fn()}
       onMovimiento={onMovimiento}
+      onVerPagos={onVerPagos}
       onGuardarNombre={onGuardarNombre}
       datos={datos({
         cuentas: [
@@ -173,6 +175,8 @@ test('lista cuentas, próximos pagos y movimientos', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Retirar o mover plata' }));
   expect(onMoverPlata).toHaveBeenCalled();
   expect(screen.getByText('Mañana')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Pagar Netflix' }));
+  expect(onVerPagos).toHaveBeenCalled();
   expect(screen.getByText('Netflix')).toBeTruthy();
   expect(screen.getByText('Quincena · Hoy')).toBeTruthy();
   expect(screen.getByText('− $ 86.400')).toBeTruthy();
