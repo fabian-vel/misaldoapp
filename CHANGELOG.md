@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.2.3 — 2026-12-23
+
+Se instala encima de la 1.2.2 sin borrar datos.
+
+- Al marcar un pago programado o una cuota en Quincena se elige de dónde sale la plata (Efectivo, Nequi u otra cuenta). Desde una cuenta que no es de la quincena, el disponible no baja.
+
 ## 1.2.2 — 2026-12-19
 
 Se instala encima de la 1.2.1 sin borrar datos.
