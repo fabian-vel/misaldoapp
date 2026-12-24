@@ -201,7 +201,14 @@ export type DatosQuincena = {
   readonly resumen: ResumenQuincena;
   readonly cortes: readonly { id: string; inicio: Fecha; fin: Fecha }[];
   /** Pendientes de la quincena (y vencidas) más las ya pagadas en ella. */
-  readonly calendario: readonly (PagoProgramado & { esSueldo: boolean; pagada: boolean })[];
+  readonly calendario: readonly (PagoProgramado & {
+    esSueldo: boolean;
+    pagada: boolean;
+    /** De dónde sale por defecto: la cuenta del pago programado. */
+    cuentaId: string;
+  })[];
+  /** Cuentas desde las que se puede pagar; la bolsa va primero. */
+  readonly cuentas: readonly { id: string; nombre: string }[];
   readonly sueldoConfirmable: boolean;
   readonly ultimoSueldo: { ocurrenciaId: string; fechaReal: Fecha } | null;
 };
@@ -420,6 +427,7 @@ export function crearConsultas(dependencias: Dependencias) {
         // Si el sueldo se retrasó, la quincena llega hasta hoy.
         const finReal = sumarDias(periodo.fin, 1);
         const limite = finReal > periodo.proximoPago ? finReal : periodo.proximoPago;
+        const bolsa = r.cuentas.obtenerBolsa().id;
         const pendientes = pendientesConNombre(r)
           .filter((p) => p.fecha < limite || (p.regla.esSueldo && p.fecha === limite))
           .map(({ id, nombre, fecha, monto, regla }) => ({
@@ -429,6 +437,7 @@ export function crearConsultas(dependencias: Dependencias) {
             monto,
             esSueldo: regla.esSueldo,
             pagada: false,
+            cuentaId: regla.cuentaId ?? bolsa,
           }));
         const pagadas = r.ocurrencias
           .listarEnRango(periodo.inicio, sumarDias(limite, -1))
@@ -443,6 +452,7 @@ export function crearConsultas(dependencias: Dependencias) {
                     monto: o.monto,
                     esSueldo: false,
                     pagada: true,
+                    cuentaId: regla.cuentaId ?? bolsa,
                   },
                 ]
               : [];
@@ -458,6 +468,10 @@ export function crearConsultas(dependencias: Dependencias) {
             .listar()
             .map((c) => ({ id: c.id, inicio: c.fechaInicio, fin: c.fechaFin })),
           calendario,
+          cuentas: r.cuentas
+            .listar()
+            .sort((a, b) => Number(b.tipo === 'QUINCENA') - Number(a.tipo === 'QUINCENA'))
+            .map(({ id, nombre }) => ({ id, nombre })),
           sueldoConfirmable: confirmable,
           ultimoSueldo,
         };

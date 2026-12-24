@@ -63,7 +63,8 @@ type Props = {
   onConfirmar: () => void;
   onDeshacer: () => void;
   /** `monto`: lo que se pagó de verdad (los servicios cambian cada mes). */
-  onMarcar: (ocurrenciaId: string, monto: number) => void;
+  /** `cuentaId`: de dónde salió la plata (Efectivo, Nequi…); por defecto, la del pago. */
+  onMarcar: (ocurrenciaId: string, monto: number, cuentaId: string) => void;
   onDesmarcar: (ocurrenciaId: string) => void;
 };
 
@@ -79,7 +80,11 @@ export function VistaQuincena({
   onDesmarcar,
 }: Props) {
   const { resumen, hoy } = datos;
-  const [pagando, setPagando] = useState<{ id: string; digitos: string } | null>(null);
+  const [pagando, setPagando] = useState<{
+    id: string;
+    digitos: string;
+    cuentaId: string;
+  } | null>(null);
   const viendoCorte = seleccion !== null && corte !== null;
 
   return (
@@ -182,7 +187,11 @@ export function VistaQuincena({
                             onPress={() =>
                               pago.pagada
                                 ? onDesmarcar(pago.id)
-                                : setPagando({ id: pago.id, digitos: String(pago.monto) })
+                                : setPagando({
+                                    id: pago.id,
+                                    digitos: String(pago.monto),
+                                    cuentaId: pago.cuentaId,
+                                  })
                             }
                             className="h-11 w-11 items-center justify-center"
                           >
@@ -205,13 +214,28 @@ export function VistaQuincena({
                       <CampoMonto
                         etiqueta={`¿Cuánto pagaste de ${pago.nombre}?`}
                         digitos={pagando.digitos}
-                        onChange={(digitos) => setPagando({ id: pago.id, digitos })}
+                        onChange={(digitos) => setPagando({ ...pagando, digitos })}
                       />
+                      <View className="gap-1.5">
+                        <Text className="font-body text-[12px] text-text-muted">
+                          ¿De dónde sale la plata?
+                        </Text>
+                        <View className="flex-row flex-wrap gap-1.5">
+                          {datos.cuentas.map((c) => (
+                            <Chip
+                              key={c.id}
+                              etiqueta={c.nombre}
+                              seleccionado={c.id === pagando.cuentaId}
+                              onPress={() => setPagando({ ...pagando, cuentaId: c.id })}
+                            />
+                          ))}
+                        </View>
+                      </View>
                       <BotonPrincipal
                         etiqueta="Marcar pagado"
                         deshabilitado={!pagando.digitos}
                         onPress={() => {
-                          onMarcar(pago.id, Number(pagando.digitos));
+                          onMarcar(pago.id, Number(pagando.digitos), pagando.cuentaId);
                           setPagando(null);
                         }}
                       />

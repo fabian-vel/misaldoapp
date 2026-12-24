@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { saldoCuenta } from '../../domain/services/saldos';
 import { crearConsultas } from './consultas';
+import { crearCasosCuentas } from './cuentas';
 import { crearDeudasEnEntorno } from './deudas-prueba';
 import { codigoDe } from './entorno-prueba';
 import { crearCasosMovimientos } from './movimientos';
@@ -79,6 +80,63 @@ test('marcar la cuota de una deuda baja la deuda y la quincena', () => {
   pagos.desmarcarOcurrencia(cuota.id);
   expect(p.deudas.obtenerDetalleDeuda(deuda.id).saldo).toBe(2150000);
   expect(disponible()).toBe(0);
+});
+
+describe('pagar desde otra cuenta', () => {
+  const crearCuenta = (nombre: string, tipo: 'BILLETERA' | 'EFECTIVO') =>
+    crearCasosCuentas(p.entorno.dependencias).crearCuenta({ nombre, tipo, saldoInicial: 100000 });
+  const saldoDe = (id: string) =>
+    consultas.obtenerCuentas().cuentas.find((c) => c.id === id)?.saldo;
+  const disponibleQuincena = () => consultas.obtenerQuincena().resumen.disponible;
+
+  test('desde una billetera fuera de la quincena no baja el disponible', () => {
+    const nequi = crearCuenta('Nequi', 'BILLETERA');
+    const regla = netflix();
+    const gasto = pagos.marcarOcurrenciaPagada(pendienteDe(regla.id).id, undefined, nequi.id);
+    expect(gasto.cuentaId).toBe(nequi.id);
+    expect(saldoDe(nequi.id)).toBe(61100);
+    expect(disponibleQuincena()).toBe(0);
+    expect(consultas.obtenerQuincena().calendario.map((c) => c.pagada)).toEqual([true]);
+  });
+
+  test('desde el efectivo de la quincena sí baja el disponible', () => {
+    const regla = netflix();
+    pagos.marcarOcurrenciaPagada(pendienteDe(regla.id).id, undefined, 'cuenta-efectivo');
+    expect(disponibleQuincena()).toBe(-38900);
+    expect(disponible()).toBe(0);
+  });
+
+  test('la cuota de una deuda baja la deuda y la cuenta elegida', () => {
+    const nequi = crearCuenta('Nequi', 'BILLETERA');
+    const deuda = p.deudas.crearDeuda({
+      nombre: 'Nevera',
+      tipo: 'PRESTAMO',
+      saldoActual: 500000,
+      cuota: 100000,
+      diaPago: 23,
+    });
+    pagos.marcarOcurrenciaPagada(pendienteDe(deuda.reglaId ?? '').id, undefined, nequi.id);
+    expect(p.deudas.obtenerDetalleDeuda(deuda.id).saldo).toBe(400000);
+    expect(saldoDe(nequi.id)).toBe(0);
+    expect(disponibleQuincena()).toBe(0);
+  });
+
+  test('ofrece las cuentas con la bolsa primero y la del pago por defecto', () => {
+    crearCuenta('Nequi', 'BILLETERA');
+    netflix();
+    const datos = consultas.obtenerQuincena();
+    expect(datos.cuentas[0].id).toBe('cuenta-quincena');
+    expect(datos.cuentas.map((c) => c.nombre)).toContain('Nequi');
+    expect(datos.calendario[0].cuentaId).toBe('cuenta-quincena');
+  });
+
+  test('rechaza una cuenta que no existe', () => {
+    const regla = netflix();
+    expect(
+      codigoDe(() => pagos.marcarOcurrenciaPagada(pendienteDe(regla.id).id, undefined, 'x')),
+    ).not.toBe('SIN_ERROR');
+    expect(pendienteDe(regla.id).estado).toBe('PENDIENTE');
+  });
 });
 
 test('se paga por el valor real (o tarde) sin cambiar los pagos siguientes', () => {

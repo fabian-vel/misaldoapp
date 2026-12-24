@@ -221,6 +221,7 @@ describe('VistaQuincena', () => {
         monto: crearMonto(38900),
         esSueldo: false,
         pagada: false,
+        cuentaId: 'q',
       },
       {
         id: 's',
@@ -229,7 +230,12 @@ describe('VistaQuincena', () => {
         monto: crearMonto(3200000),
         esSueldo: true,
         pagada: false,
+        cuentaId: 'q',
       },
+    ],
+    cuentas: [
+      { id: 'q', nombre: 'Quincena' },
+      { id: 'nequi', nombre: 'Nequi' },
     ],
     sueldoConfirmable: false,
     ultimoSueldo: { ocurrenciaId: 'o15', fechaReal: f('2026-11-15') },
@@ -257,7 +263,11 @@ describe('VistaQuincena', () => {
     expect(onMarcar).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByLabelText('¿Cuánto pagaste de Netflix?'), '41900');
     await fireEvent.press(screen.getByRole('button', { name: 'Marcar pagado' }));
-    expect(onMarcar).toHaveBeenCalledWith('p1', 41900);
+    expect(onMarcar).toHaveBeenCalledWith('p1', 41900, 'q');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Marcar Netflix como pagado' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Nequi' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Marcar pagado' }));
+    expect(onMarcar).toHaveBeenLastCalledWith('p1', 38900, 'nequi');
     expect(screen.queryByRole('checkbox', { name: /Sueldo/ })).toBeNull();
     expect(screen.getByText('$ 1.286.600')).toBeTruthy();
     expect(screen.getByText('− $ 553.900')).toBeTruthy();
