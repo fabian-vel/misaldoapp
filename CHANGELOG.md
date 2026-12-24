@@ -4,6 +4,7 @@
 
 Se instala encima de la 1.2.2 sin borrar datos.
 
+- Nuevo ícono y logo: billetera blanca con una tarjeta lima que sobresale, en el ícono, la pantalla de arranque, la bienvenida, el bloqueo y "Acerca de".
 - Al marcar un pago programado o una cuota en Quincena se elige de dónde sale la plata (Efectivo, Nequi u otra cuenta). Desde una cuenta que no es de la quincena, el disponible no baja.
 
 ## 1.2.2 — 2026-12-19
